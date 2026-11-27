@@ -25,6 +25,9 @@ class DocumentMetadata(BaseModel):
 
     document_id: str = Field(..., min_length=1, description="Unique document identifier")
     file_name: str = Field(..., min_length=1, description="Original uploaded file name")
+    stored_file_path: str | None = Field(
+        default=None, description="Relative or absolute path to stored PDF on disk"
+    )
     file_hash: str = Field(..., min_length=1, description="SHA-256 hash of the file")
     file_size: int = Field(..., ge=0, description="File size in bytes")
     status: ProcessingStatus = Field(
@@ -114,3 +117,29 @@ class ErrorResponse(BaseModel):
     error: str
     detail: str
     details: Any = None
+
+
+class UploadedDocumentResult(BaseModel):
+    """Per-file outcome item returned in the multi-PDF upload response."""
+
+    document_id: str | None = Field(
+        default=None, description="Assigned or existing document ID, or None on failure"
+    )
+    file_name: str = Field(..., description="Original uploaded file name")
+    status: str = Field(..., description="Result status (uploaded, completed, failed, etc.)")
+    duplicate: bool = Field(
+        default=False, description="True if an identical file hash already existed"
+    )
+    error: str | None = Field(
+        default=None, description="Validation or processing error message if failed"
+    )
+
+
+class MultiUploadResponse(BaseModel):
+    """Consistent response contract for POST /api/documents/upload."""
+
+    message: str
+    documents: list[UploadedDocumentResult]
+    total_uploaded: int = Field(..., ge=0)
+    total_duplicates: int = Field(..., ge=0)
+    total_failed: int = Field(..., ge=0)

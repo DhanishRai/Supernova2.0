@@ -7,8 +7,10 @@ from backend.models.schemas import (
     DocumentMetadata,
     ErrorResponse,
     HealthResponse,
+    MultiUploadResponse,
     ProcessedChunk,
     ProcessingStatus,
+    UploadedDocumentResult,
 )
 
 __all__ = [
@@ -20,6 +22,8 @@ __all__ = [
     "DocumentRecord",
     "ErrorResponse",
     "HealthResponse",
+    "MultiUploadResponse",
     "ProcessedChunk",
     "ProcessingStatus",
+    "UploadedDocumentResult",
 ]
