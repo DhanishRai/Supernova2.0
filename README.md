@@ -91,6 +91,25 @@ pytest -v
 python -m examples.three_paper_research_dataset
 ```
 
+## Mock Testing Mode (No Gemini, Qdrant, or MongoDB Required)
+
+You can test Member 3's complete pipeline independently before the main backend or databases are ready by enabling `MOCK_MODE=true`.
+
+Mock mode swaps in:
+- `MockEmbedder` (`rag/embeddings.py`): deterministic token-hashed 768-d vectors (no Gemini API key needed).
+- `MockQdrantVectorStore` (`knowledge/qdrant/mock_store.py`): pure-Python vector store implementing `VectorStoreProtocol` (interchangeable with `QdrantVectorStore`).
+- `MockMongoDatabase` (`knowledge/mongo/mock_db.py`): pure-Python in-memory MongoDB adapter interchangeable with PyMongo.
+- `KnowledgeGraphBuilder` & `GraphStore`: NetworkX runs locally without any database.
+- `EvidenceStore`: preserves `document_id`, `chunk_id`, `page_number`, and `original_passage` in memory/JSON.
+
+Run the 3-paper **Fraud Detection** mock test suite:
+
+```bash
+pytest tests/test_mock_mode_fraud_detection.py -v
+```
+
+> **Note:** Mock tests validate application logic, schemas, retrieval, graph generation, and citation verification against in-memory mock adapters; they do not test live Qdrant or MongoDB network connections.
+
 ## API Examples
 
 ### 1. Store Knowledge (`POST /api/knowledge/store`)

@@ -15,6 +15,71 @@ from rag.context_builder import BuiltContext
 logger = logging.getLogger(__name__)
 
 _CITATION_MARKER_RE = re.compile(r"\[(E\d+)\]")
+_WORD_RE = re.compile(r"[a-z0-9]+")
+_STOP_WORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "could", "did", "do",
+    "does", "for", "from", "had", "has", "have", "how", "in", "into", "is", "it",
+    "its", "may", "might", "of", "on", "or", "should", "that", "the", "their",
+    "them", "there", "these", "they", "this", "to", "was", "were", "what", "when",
+    "where", "which", "who", "why", "will", "with", "would",
+})
+
+
+def _stem_token(token: str) -> str:
+    """Lightweight deterministic stemmer for keyword overlap checks."""
+    if len(token) > 4 and token.endswith("ies"):
+        return token[:-3] + "y"
+    if len(token) > 4 and token.endswith("ing"):
+        return token[:-3]
+    if len(token) > 3 and token.endswith("ed"):
+        return token[:-2]
+    if len(token) > 3 and token.endswith("es"):
+        return token[:-2]
+    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+        return token[:-1]
+    return token
+
+
+def _content_stems(text: str) -> set[str]:
+    tokens = _WORD_RE.findall(text.lower())
+    return {_stem_token(t) for t in tokens if t not in _STOP_WORDS and len(t) > 1}
+
+
+def _clause_supported(clause_stems: set[str], passage_stems: set[str]) -> bool:
+    if not clause_stems:
+        return False
+    overlap = clause_stems & passage_stems
+    if not overlap:
+        return False
+    coverage = len(overlap) / len(clause_stems)
+    if len(clause_stems) >= 5:
+        return coverage >= 0.45 and len(overlap) >= 3
+    if len(clause_stems) >= 3:
+        return coverage >= 0.50 and len(overlap) >= 2
+    return coverage >= 0.50
+
+
+def passage_supports_question(question: str, passage: str) -> bool:
+    """Verify that a passage actually covers the central claim/terms of the question.
+
+    Semantic vector similarity alone is insufficient: a passage that only shares
+    one or two peripheral terms (e.g. 'fraud rings') without addressing the core
+    subject/mechanism (e.g. 'Heterogeneous Graph Neural Networks detect') must
+    not be treated as supporting evidence. Compound questions joined by 'and'
+    are checked per clause so multi-document synthesis remains supported.
+    """
+    p_stems = _content_stems(passage)
+    if not p_stems:
+        return False
+
+    q_stems = _content_stems(question)
+    if _clause_supported(q_stems, p_stems):
+        return True
+
+    clauses = [c.strip() for c in re.split(r"\band\b|;", question, flags=re.IGNORECASE) if c.strip()]
+    if len(clauses) > 1:
+        return any(_clause_supported(_content_stems(clause), p_stems) for clause in clauses)
+    return False
 
 
 class VerifiedCitation(BaseModel):
@@ -116,7 +181,8 @@ class GroundedAnswerGenerator:
     """Generates strictly grounded answers using Gemini API (or mock extractive synthesis)."""
 
     INSUFFICIENT_EVIDENCE_MSG = (
-        "Insufficient evidence in the indexed knowledge base to answer this question."
+        "Insufficient evidence: the retrieved source passages do not contain enough "
+        "factual support to answer the central claim of this question."
     )
 
     SYSTEM_INSTRUCTION = (
@@ -171,9 +237,18 @@ class GroundedAnswerGenerator:
             except Exception as exc:
                 logger.warning("Gemini generation failed (%s); using grounded extractive fallback.", exc)
 
-        # Deterministic grounded extractive synthesis for mock mode / offline fallback
+        # Deterministic grounded extractive synthesis for mock mode / offline fallback:
+        # only include passages that actually support the question's central terms.
+        supported_slots = [
+            (marker, slot)
+            for marker, slot in built_context.slots.items()
+            if passage_supports_question(question, slot.evidence.original_passage)
+        ]
+        if not supported_slots:
+            return self.INSUFFICIENT_EVIDENCE_MSG, "insufficient_evidence_guard"
+
         lines = ["Based on the retrieved source evidence:"]
-        for marker, slot in list(built_context.slots.items())[:3]:
+        for marker, slot in supported_slots[:3]:
             passage = " ".join(slot.evidence.original_passage.split())
             if len(passage) > 220:
                 passage = passage[:217] + "..."

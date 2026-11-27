@@ -10,6 +10,7 @@ from typing import Any, Optional
 from pymongo import MongoClient
 from pymongo.database import Database
 
+from knowledge.mongo.mock_db import MockMongoDatabase
 from knowledge.mongo.models import (
     DocumentMetadataRecord,
     GraphSnapshotRecord,
@@ -24,10 +25,23 @@ logger = logging.getLogger(__name__)
 def get_mongo_database(
     uri: Optional[str] = None,
     db_name: Optional[str] = None,
-) -> Database[Any]:
-    """Create a PyMongo Database handle from arguments or environment variables."""
-    resolved_uri = uri or os.getenv("MONGODB_URI", "mongodb://localhost:27017")
+    mock_mode: Optional[bool] = None,
+) -> Database[Any] | MockMongoDatabase:
+    """Return MockMongoDatabase in mock mode, or a PyMongo Database handle."""
+    use_mock = (
+        mock_mode
+        if mock_mode is not None
+        else (
+            os.getenv("MOCK_MODE", "false").strip().lower() in {"1", "true", "yes"}
+            or os.getenv("MONGODB_IN_MEMORY", "false").strip().lower() in {"1", "true", "yes"}
+        )
+    )
     resolved_db = db_name or os.getenv("MONGODB_DB_NAME", "knowledge_rag")
+    if use_mock:
+        logger.info("Using MockMongoDatabase '%s'.", resolved_db)
+        return MockMongoDatabase(name=resolved_db)
+
+    resolved_uri = uri or os.getenv("MONGODB_URI", "mongodb://localhost:27017")
     client: MongoClient[Any] = MongoClient(resolved_uri, serverSelectionTimeoutMS=5000)
     return client[resolved_db]
 

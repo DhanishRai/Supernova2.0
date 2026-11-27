@@ -118,6 +118,7 @@ class GraphUpdateRequest(BaseModel):
     bundle: Optional[UnifiedKnowledgeBundle] = None
     documents: list[Document] = Field(default_factory=list)
     extractions: list[Member2ExtractionOutput] = Field(default_factory=list)
+    strict_evidence: bool = False
 
 
 class GraphUpdateResponse(BaseModel):

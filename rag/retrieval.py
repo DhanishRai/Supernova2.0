@@ -8,7 +8,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from knowledge.evidence.evidence_store import EvidenceStore, StoredEvidenceRecord
-from knowledge.qdrant.vector_store import QdrantVectorStore
+from knowledge.qdrant.mock_store import VectorStoreProtocol
 from rag.embeddings import Embedder
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ class SemanticRetriever:
     def __init__(
         self,
         embedder: Embedder,
-        vector_store: QdrantVectorStore,
+        vector_store: VectorStoreProtocol,
         evidence_store: EvidenceStore,
     ) -> None:
         self._embedder = embedder

@@ -41,8 +41,7 @@ from knowledge.mongo.repositories import (
 from knowledge.okf.knowledge_builder import KnowledgeBuilder
 from knowledge.okf.schema import UnifiedKnowledgeBundle
 from knowledge.okf.validator import OKFValidator
-from knowledge.qdrant.client import get_qdrant_client
-from knowledge.qdrant.vector_store import QdrantVectorStore
+from knowledge.qdrant import VectorStoreProtocol, get_vector_store
 from rag.citation_builder import CitationBuilder, GroundedAnswerGenerator
 from rag.context_builder import ContextBuilder
 from rag.embeddings import Embedder, embed_knowledge_bundle, get_embedder
@@ -59,10 +58,10 @@ class KnowledgeRAGService:
 
     def __init__(
         self,
-        vector_store: QdrantVectorStore,
+        vector_store: VectorStoreProtocol,
         evidence_store: EvidenceStore,
         graph_store: GraphStore,
-        mongo_db: Database[Any],
+        mongo_db: Any,
         embedder: Embedder,
         answer_generator: Optional[GroundedAnswerGenerator] = None,
     ) -> None:
@@ -284,13 +283,29 @@ class KnowledgeRAGService:
         return DocumentDetailsResponse(document=doc, evidence_chunks=evidence_chunks)
 
     def update_graph(self, request: GraphUpdateRequest) -> GraphUpdateResponse:
-        """Incrementally update the NetworkX graph for a document_set_id."""
-        bundle = self._resolve_bundle(
-            bundle=request.bundle,
+        """Incrementally update the NetworkX graph with resolved and validated evidence."""
+        resolved_docs = self._augment_documents_from_evidence_store(
             document_set_id=request.document_set_id,
             documents=request.documents,
             extractions=request.extractions,
         )
+        self._validate_requested_evidence_refs(
+            documents=resolved_docs,
+            extractions=request.extractions,
+        )
+        bundle = self._resolve_bundle(
+            bundle=request.bundle,
+            document_set_id=request.document_set_id,
+            documents=resolved_docs,
+            extractions=request.extractions,
+        )
+        validation = self.validator.validate(bundle, strict_evidence=request.strict_evidence)
+        if not validation.is_valid:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"message": "OKF validation failed", "errors": validation.errors},
+            )
+
         existing_graph = self.graph_store.load(request.document_set_id)
         updated_graph = self.graph_builder.build_from_bundle(bundle, existing_graph=existing_graph)
         snapshot = self.graph_store.save(request.document_set_id, updated_graph)
@@ -304,6 +319,91 @@ class KnowledgeRAGService:
             snapshot=snapshot,
             react_flow=ReactFlowGraphResponse(**exported),
         )
+
+    def _augment_documents_from_evidence_store(
+        self,
+        document_set_id: str,
+        documents: list[Any],
+        extractions: list[Any],
+    ) -> list[Any]:
+        """Resolve stored chunks from EvidenceStore so incremental updates preserve evidence."""
+        from knowledge.okf.schema import Document, DocumentChunk
+
+        docs_by_id: dict[str, Document] = {d.document_id: d.model_copy(deep=True) for d in documents}
+        known_chunk_ids = {c.chunk_id for d in docs_by_id.values() for c in d.chunks}
+
+        stored_records = self.evidence_store.get_for_document_set(document_set_id)
+        for ext in extractions:
+            for rec in self.evidence_store.get_for_document(ext.document_id):
+                if rec not in stored_records:
+                    stored_records.append(rec)
+
+        for rec in stored_records:
+            doc = docs_by_id.get(rec.document_id)
+            if doc is None:
+                doc = Document(
+                    document_id=rec.document_id,
+                    document_set_id=rec.document_set_id,
+                    file_name=rec.file_name,
+                    title=rec.document_title,
+                    authors=list(rec.citation_metadata.get("authors", [])),
+                    year=rec.citation_metadata.get("year"),
+                    chunks=[],
+                )
+                docs_by_id[rec.document_id] = doc
+            if rec.chunk_id not in known_chunk_ids:
+                doc.chunks.append(
+                    DocumentChunk(
+                        document_id=rec.document_id,
+                        document_set_id=rec.document_set_id,
+                        chunk_id=rec.chunk_id,
+                        text=rec.original_passage,
+                        page_number=rec.page_number,
+                        file_name=rec.file_name,
+                        section=rec.section,
+                    )
+                )
+                known_chunk_ids.add(rec.chunk_id)
+
+        return list(docs_by_id.values())
+
+    @staticmethod
+    def _validate_requested_evidence_refs(
+        documents: list[Any],
+        extractions: list[Any],
+    ) -> None:
+        """Reject nonexistent chunk_id references in graph update extractions."""
+        valid_chunk_ids = {c.chunk_id for d in documents for c in d.chunks}
+        missing: list[str] = []
+        entity_fields = (
+            "concepts",
+            "research_problems",
+            "objectives",
+            "methodologies",
+            "findings",
+            "limitations",
+            "research_gaps",
+            "relationships",
+        )
+        for ext in extractions:
+            for field in entity_fields:
+                for item in getattr(ext, field, []):
+                    if not isinstance(item, dict):
+                        continue
+                    refs = item.get("evidence_references") or item.get("evidence_refs") or []
+                    if isinstance(refs, str):
+                        refs = [refs]
+                    for ref in refs:
+                        if isinstance(ref, str) and ref.strip() not in valid_chunk_ids:
+                            missing.append(ref.strip())
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "message": "Nonexistent evidence_references in graph update.",
+                    "missing_chunk_ids": sorted(set(missing)),
+                },
+            )
 
     def _resolve_bundle(
         self,
@@ -330,23 +430,9 @@ def build_service_from_env() -> KnowledgeRAGService:
     """Build KnowledgeRAGService from environment variables (supports MOCK_MODE=true)."""
     mock_mode = os.getenv("MOCK_MODE", "false").strip().lower() in {"1", "true", "yes"}
     embedder = get_embedder(prefer_mock=mock_mode)
-    qdrant_client = get_qdrant_client(in_memory=True if mock_mode else None)
-    vector_store = QdrantVectorStore(client=qdrant_client, vector_size=embedder.dimension)
+    vector_store = get_vector_store(mock_mode=mock_mode, vector_size=embedder.dimension)
     evidence_store = EvidenceStore(storage_dir=os.getenv("EVIDENCE_STORAGE_DIR", "./data/evidence"))
-
-    use_mock_mongo = mock_mode or os.getenv("MONGODB_IN_MEMORY", "false").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-    }
-    if use_mock_mongo:
-        import mongomock
-
-        mongo_db: Database[Any] = mongomock.MongoClient()[
-            os.getenv("MONGODB_DB_NAME", "knowledge_rag")
-        ]
-    else:
-        mongo_db = get_mongo_database()
+    mongo_db = get_mongo_database(mock_mode=mock_mode or None)
 
     snapshot_repo = GraphSnapshotRepository(mongo_db)
     graph_store = GraphStore(

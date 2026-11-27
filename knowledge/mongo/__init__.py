@@ -1,5 +1,6 @@
-"""MongoDB persistence models and repositories."""
+"""MongoDB persistence models, repositories, and mock adapter."""
 
+from knowledge.mongo.mock_db import MockMongoCollection, MockMongoDatabase
 from knowledge.mongo.models import (
     DocumentMetadataRecord,
     GraphSnapshotRecord,
@@ -22,6 +23,8 @@ __all__ = [
     "GraphSnapshotRepository",
     "KnowledgeBundleRecord",
     "KnowledgeBundleRepository",
+    "MockMongoCollection",
+    "MockMongoDatabase",
     "ProcessingStatus",
     "ProcessingStatusRecord",
     "ProcessingStatusRepository",
