@@ -29,3 +29,8 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+
+# TypeScript agent pipeline dependencies and runtime files
+node_modules/
+.npm-cache/
+.knowlytix/

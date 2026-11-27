@@ -12,5 +12,5 @@
     "types": ["node"]
   },
   "include": ["*.ts", "services/*.ts"],
-  "exclude": ["member2_ai", "node_modules"]
+  "exclude": ["node_modules"]
 }
