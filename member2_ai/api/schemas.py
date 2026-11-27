@@ -27,7 +27,10 @@ class ProcessRequest(BaseModel):
     @field_validator("document_set_id")
     @classmethod
     def _clean_set_id(cls, value: str) -> str:
-        return value.strip()
+        value = value.strip()
+        if not value:
+            raise ValueError("document_set_id must not be blank.")
+        return value
 
     @field_validator("document_ids")
     @classmethod
@@ -54,6 +57,14 @@ class LearningPathRequest(BaseModel):
     learning_goal: str = Field(..., min_length=1)
     user_level: UserLevel = UserLevel.INTERMEDIATE
 
+    @field_validator("document_set_id", "learning_goal")
+    @classmethod
+    def _nonblank_text(cls, value: str, info) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError(f"{info.field_name} must not be blank.")
+        return value
+
 
 class QuizRequest(BaseModel):
     document_set_id: str = Field(..., min_length=1)
@@ -61,12 +72,28 @@ class QuizRequest(BaseModel):
     difficulty: QuizDifficulty = QuizDifficulty.INTERMEDIATE
     question_count: int = Field(default=5, ge=1, le=50)
 
+    @field_validator("document_set_id", "topic")
+    @classmethod
+    def _nonblank_text(cls, value: str, info) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError(f"{info.field_name} must not be blank.")
+        return value
+
 
 class DecisionRequest(BaseModel):
     document_set_id: str = Field(..., min_length=1)
     research_question: str = Field(..., min_length=1)
     candidate_approaches: list[str] = Field(default_factory=list)
     context: str = Field(default="")
+
+    @field_validator("document_set_id", "research_question")
+    @classmethod
+    def _nonblank_text(cls, value: str, info) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError(f"{info.field_name} must not be blank.")
+        return value
 
 
 class KnowledgeGraphSummary(BaseModel):

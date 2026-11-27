@@ -31,7 +31,7 @@ from member2_ai.agents.schemas import (
 )
 from member2_ai.api import router
 from member2_ai.api.dependencies import DocumentSetNotFoundError
-from member2_ai.orchestrator.state import ProcessingStatus, WorkflowResult
+from member2_ai.orchestrator.state import ProcessingStatus, WorkflowError, WorkflowResult
 
 
 def _doc() -> ExtractedKnowledge:
@@ -44,12 +44,15 @@ def _doc() -> ExtractedKnowledge:
 class _Provider:
     missing = False
     empty = False
+    malformed = False
 
     def get_document_chunks(self, document_set_id: str, document_ids: Sequence[str]):
         if self.missing:
             raise DocumentSetNotFoundError(document_set_id)
         if self.empty:
             return []
+        if self.malformed:
+            return [{"document_id": "doc-1", "text": "bad chunk"}]
         return [DocumentChunk(document_id="doc-1", chunk_id="c1", page=1, text="Recall rose 20%.")]
 
     def get_extracted_knowledge(self, document_set_id: str, document_ids=None):
@@ -149,6 +152,30 @@ class TestAgentRoutes:
     def test_schema_validation_returns_422(self) -> None:
         response = _client().post("/api/learning/quiz", json={"document_set_id": "set-1", "topic": "Recall", "question_count": 0})
         assert response.status_code == 422
+        blank = _client().post("/api/decision/analyze", json={"document_set_id": "set-1", "research_question": "   "})
+        assert blank.status_code == 422
+
+    def test_retrieval_schema_errors_return_sanitized_422(self) -> None:
+        provider = _Provider()
+        provider.malformed = True
+        response = _client(provider=provider).post("/api/agents/process", json={"document_set_id": "set-1", "document_ids": ["doc-1"]})
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "invalid_document_data"
+
+    def test_partial_workflow_error_details_are_sanitized(self) -> None:
+        class WorkflowWithError:
+            def run(self, chunks):
+                return WorkflowResult(
+                    processing_status=ProcessingStatus.PARTIAL_SUCCESS,
+                    processing_errors=[WorkflowError(stage="synthesis", error_type="Secret", message="private token value")],
+                )
+
+        response = _client(workflow=WorkflowWithError()).post(
+            "/api/agents/process", json={"document_set_id": "set-1", "document_ids": ["doc-1"]}
+        )
+        assert response.status_code == 200
+        assert "private token" not in response.text
+        assert response.json()["errors"][0]["message"] == "This workflow stage failed; see server logs for details."
 
     def test_missing_document_set_and_documents_return_404(self) -> None:
         provider = _Provider()

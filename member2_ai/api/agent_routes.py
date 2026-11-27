@@ -6,11 +6,12 @@ import logging
 from typing import Sequence
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ValidationError
 
 from member2_ai.agents.decision_agent import DecisionInput, DecisionReport, DecisionSupportAgent
 from member2_ai.agents.gemini_service import GeminiServiceError
 from member2_ai.agents.learning_agent import LearningPath, LearningPathInput, LearningAgent, Quiz, QuizInput
-from member2_ai.agents.schemas import ExtractedKnowledge
+from member2_ai.agents.schemas import DocumentChunk, ExtractedKnowledge
 from member2_ai.api.dependencies import (
     AgentRuntime,
     DocumentProvider,
@@ -48,11 +49,16 @@ def _unexpected_error(operation: str, exc: Exception) -> HTTPException:
 
 def _load_chunks(provider: DocumentProvider, document_set_id: str, document_ids: Sequence[str]):
     try:
-        chunks = list(provider.get_document_chunks(document_set_id, document_ids))
+        chunks = [
+            chunk if isinstance(chunk, DocumentChunk) else DocumentChunk.model_validate(chunk)
+            for chunk in provider.get_document_chunks(document_set_id, document_ids)
+        ]
     except DocumentSetNotFoundError as exc:
         raise _missing_set() from exc
     except HTTPException:
         raise
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_document_data", "message": "Retrieved document chunks failed schema validation."}) from exc
     except Exception as exc:
         raise _unexpected_error("document chunk retrieval", exc) from exc
     if not chunks:
@@ -62,11 +68,16 @@ def _load_chunks(provider: DocumentProvider, document_set_id: str, document_ids:
 
 def _load_knowledge(provider: DocumentProvider, document_set_id: str) -> list[ExtractedKnowledge]:
     try:
-        documents = list(provider.get_extracted_knowledge(document_set_id, None))
+        documents = [
+            document if isinstance(document, ExtractedKnowledge) else ExtractedKnowledge.model_validate(document)
+            for document in provider.get_extracted_knowledge(document_set_id, None)
+        ]
     except DocumentSetNotFoundError as exc:
         raise _missing_set() from exc
     except HTTPException:
         raise
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_document_data", "message": "Retrieved extracted knowledge failed schema validation."}) from exc
     except Exception as exc:
         raise _unexpected_error("extracted knowledge retrieval", exc) from exc
     if not documents:
@@ -88,10 +99,17 @@ def _workflow_response(result: WorkflowResult) -> ProcessResponse:
         knowledge_graph=result.knowledge_graph,
         gap_analysis=result.gap_analysis,
         workflow_status=result.processing_status,
-        errors=result.processing_errors,
+        errors=_safe_workflow_errors(result),
         uncertainties=list(dict.fromkeys(uncertainties)),
         node_statuses=result.node_statuses,
     )
+
+
+def _safe_workflow_errors(result: WorkflowResult):
+    return [
+        error.model_copy(update={"message": "This workflow stage failed; see server logs for details."})
+        for error in result.processing_errors
+    ]
 
 
 def _run_workflow(runtime: AgentRuntime, chunks) -> WorkflowResult:
@@ -150,7 +168,7 @@ def research_insights(
         ),
         evidence_assessments=evidence,
         workflow_status=result.processing_status,
-        errors=result.processing_errors,
+        errors=_safe_workflow_errors(result),
         uncertainties=list(dict.fromkeys(uncertainties)),
     )
 
