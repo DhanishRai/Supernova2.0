@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 TModel = TypeVar("TModel", bound=BaseModel)
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_MAX_RETRIES = 3
 DEFAULT_RETRY_BASE_DELAY = 1.0
@@ -91,21 +91,37 @@ def _parse_env_int(name: str, default: int, *, minimum: int) -> int:
 def _is_timeout_error(exc: Exception) -> bool:
     if isinstance(exc, (TimeoutError, httpx2.TimeoutException)):
         return True
+    status_code = _http_status_code(exc)
+    if status_code in _TIMEOUT_HTTP_CODES:
+        return True
     if isinstance(exc, genai_errors.APIError):
-        return exc.code in _TIMEOUT_HTTP_CODES or (exc.status or "").upper() == "DEADLINE_EXCEEDED"
+        return (exc.status or "").upper() == "DEADLINE_EXCEEDED"
     return False
 
 
 def _is_rate_limit_error(exc: Exception) -> bool:
+    if _http_status_code(exc) == 429:
+        return True
     if isinstance(exc, genai_errors.APIError):
         return exc.code == 429 or (exc.status or "").upper() == "RESOURCE_EXHAUSTED"
     return False
+
+
+def _http_status_code(exc: Exception) -> Optional[int]:
+    """Read status from either legacy SDK errors or Interactions SDK errors."""
+    code = getattr(exc, "code", None)
+    if isinstance(code, int):
+        return code
+    status_code = getattr(exc, "status_code", None)
+    return status_code if isinstance(status_code, int) else None
 
 
 def _is_retryable_error(exc: Exception) -> bool:
     if _is_timeout_error(exc) or _is_rate_limit_error(exc):
         return True
     if isinstance(exc, (httpx2.TransportError, ConnectionError)):
+        return True
+    if _http_status_code(exc) in _RETRYABLE_HTTP_CODES:
         return True
     if isinstance(exc, genai_errors.APIError):
         return exc.code in _RETRYABLE_HTTP_CODES or isinstance(exc, genai_errors.ServerError)
@@ -177,7 +193,13 @@ class GeminiService:
         timeout_ms = max(1, int(round(self.timeout_seconds * 1000)))
         self._client = genai.Client(
             api_key=resolved_api_key,
-            http_options=genai_types.HttpOptions(timeout=timeout_ms),
+            http_options=genai_types.HttpOptions(
+                timeout=timeout_ms,
+                # GeminiService owns the bounded retry policy. Leaving this
+                # unset makes google-genai default to five HTTP attempts per
+                # service attempt, multiplying request duration and retries.
+                retry_options=genai_types.HttpRetryOptions(attempts=1),
+            ),
         )
 
     @staticmethod
@@ -214,26 +236,6 @@ class GeminiService:
         sleep(delay)
 
     @staticmethod
-    def _build_config(
-        *,
-        response_schema: type[TModel],
-        system_prompt: Optional[str],
-        temperature: Optional[float],
-        max_output_tokens: Optional[int],
-    ) -> genai_types.GenerateContentConfig:
-        config_kwargs: dict[str, Any] = {
-            "response_mime_type": "application/json",
-            "response_schema": response_schema,
-        }
-        if system_prompt is not None and system_prompt.strip():
-            config_kwargs["system_instruction"] = system_prompt.strip()
-        if temperature is not None:
-            config_kwargs["temperature"] = temperature
-        if max_output_tokens is not None:
-            config_kwargs["max_output_tokens"] = max_output_tokens
-        return genai_types.GenerateContentConfig(**config_kwargs)
-
-    @staticmethod
     def validate_json_response(raw_text: Optional[str], response_schema: type[TModel]) -> TModel:
         """Parse raw JSON text and validate it against the given Pydantic schema."""
         if raw_text is None or not raw_text.strip():
@@ -253,18 +255,18 @@ class GeminiService:
 
     @staticmethod
     def _wrap_api_exception(exc: Exception) -> GeminiAPIError:
-        status_code = exc.code if isinstance(exc, genai_errors.APIError) else None
+        status_code = _http_status_code(exc)
         if _is_rate_limit_error(exc):
             return GeminiRateLimitError(
-                f"Gemini API rate limit exceeded: {exc}",
+                "Gemini API rate limit exceeded.",
                 status_code=status_code or 429,
             )
         if _is_timeout_error(exc):
             return GeminiTimeoutError(
-                f"Gemini API request timed out: {exc}",
+                "Gemini API request timed out.",
                 status_code=status_code,
             )
-        return GeminiAPIError(f"Gemini API request failed: {exc}", status_code=status_code)
+        return GeminiAPIError("Gemini API request failed.", status_code=status_code)
 
     def generate_json(
         self,
@@ -295,48 +297,60 @@ class GeminiService:
             raise TypeError("response_schema must be a Pydantic BaseModel subclass.")
 
         target_model = self._resolve_model(model) if model is not None else self.model
-        config = self._build_config(
-            response_schema=response_schema,
-            system_prompt=system_prompt,
-            temperature=temperature,
-            max_output_tokens=max_output_tokens,
-        )
+        generation_config: dict[str, Any] = {}
+        if temperature is not None:
+            generation_config["temperature"] = temperature
+        if max_output_tokens is not None:
+            generation_config["max_output_tokens"] = max_output_tokens
+        request: dict[str, Any] = {
+            "model": target_model,
+            "input": content,
+            "response_format": response_schema.model_json_schema(),
+            "timeout": self.timeout_seconds,
+        }
+        if generation_config:
+            request["generation_config"] = generation_config
+        if system_prompt is not None and system_prompt.strip():
+            request["system_instruction"] = system_prompt.strip()
 
         last_exc: Optional[Exception] = None
         total_attempts = 1 + self.max_retries
 
         for attempt in range(total_attempts):
             try:
-                response = self._client.models.generate_content(
-                    model=target_model,
-                    contents=content,
-                    config=config,
-                )
-                return self.validate_json_response(getattr(response, "text", None), response_schema)
+                response = self._client.interactions.create(**request)
+                if not hasattr(response, "output_text"):
+                    raise GeminiMalformedResponseError(
+                        "Gemini Interactions API response did not contain output_text."
+                    )
+                output_text = response.output_text
+                if output_text is not None and not isinstance(output_text, str):
+                    raise GeminiMalformedResponseError(
+                        "Gemini Interactions API returned output_text in an unexpected format."
+                    )
+                return self.validate_json_response(output_text, response_schema)
             except (GeminiMalformedResponseError, GeminiValidationError):
                 raise
-            except (
-                genai_errors.APIError,
-                httpx2.TimeoutException,
-                httpx2.TransportError,
-                TimeoutError,
-                ConnectionError,
-            ) as exc:
-                last_exc = exc
-                if not _is_retryable_error(exc) or attempt >= self.max_retries:
-                    raise self._wrap_api_exception(exc) from exc
-
-                delay = self._compute_backoff_delay(attempt)
-                logger.warning(
-                    "Transient Gemini error on attempt %d/%d (%s); retrying in %.2fs.",
-                    attempt + 1,
-                    total_attempts,
-                    type(exc).__name__,
-                    delay,
-                )
-                self._sleep(delay)
             except Exception as exc:
-                raise GeminiAPIError(f"Unexpected Gemini client error: {exc}") from exc
+                if _is_retryable_error(exc):
+                    last_exc = exc
+                    if attempt >= self.max_retries:
+                        raise self._wrap_api_exception(exc) from exc
+                    delay = self._compute_backoff_delay(attempt)
+                    logger.warning(
+                        "Transient Gemini error on attempt %d/%d (%s); retrying in %.2fs.",
+                        attempt + 1,
+                        total_attempts,
+                        type(exc).__name__,
+                        delay,
+                    )
+                    self._sleep(delay)
+                    continue
+                if isinstance(exc, genai_errors.APIError) or _http_status_code(exc) is not None:
+                    raise self._wrap_api_exception(exc) from exc
+                raise GeminiAPIError(
+                    f"Unexpected Gemini client error ({type(exc).__name__})."
+                ) from exc
 
         assert last_exc is not None
         raise self._wrap_api_exception(last_exc) from last_exc

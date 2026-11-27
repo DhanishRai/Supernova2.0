@@ -27,7 +27,7 @@ from member2_ai.prompts.synthesis_prompt import SYNTHESIS_SYSTEM_PROMPT
 
 def _mock_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
     mock_client = MagicMock()
-    mock_client.models.generate_content.side_effect = responses
+    mock_client.interactions.create.side_effect = responses
     service = GeminiService(
         client=mock_client,
         max_retries=0,
@@ -39,7 +39,7 @@ def _mock_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
 
 
 def _json_response(payload: dict) -> SimpleNamespace:
-    return SimpleNamespace(text=json.dumps(payload))
+    return SimpleNamespace(output_text=json.dumps(payload))
 
 
 def _make_paper(
@@ -169,8 +169,8 @@ class TestSynthesisAgent:
         assert result.coverage.synthesized_document_ids == ["paper-a", "paper-b"]
         assert result.coverage.omitted_document_ids == []
 
-        _, call_kwargs = mock_client.models.generate_content.call_args
-        assert call_kwargs["config"].system_instruction == SYNTHESIS_SYSTEM_PROMPT
+        _, call_kwargs = mock_client.interactions.create.call_args
+        assert call_kwargs["system_instruction"] == SYNTHESIS_SYSTEM_PROMPT
 
     def test_two_papers_with_contradictory_findings_and_contextual_distinction(self) -> None:
         paper_1 = _make_paper(
@@ -313,7 +313,7 @@ class TestSynthesisAgent:
 
         result = agent.synthesize([solo])
 
-        mock_client.models.generate_content.assert_not_called()
+        mock_client.interactions.create.assert_not_called()
         assert result.document_ids == ["solo-doc"]
         assert result.common_topics == []
         assert result.common_findings == []
@@ -455,7 +455,7 @@ class TestSynthesisAgent:
         result = agent.synthesize(papers)
 
         # 2 batch calls + 1 hierarchical merge call
-        assert mock_client.models.generate_content.call_count == 3
+        assert mock_client.interactions.create.call_count == 3
         assert result.document_ids == ["doc-1", "doc-2", "doc-3", "doc-4"]
         assert result.coverage.total_documents_supplied == 4
         assert result.coverage.synthesized_document_ids == ["doc-1", "doc-2", "doc-3", "doc-4"]
@@ -471,7 +471,7 @@ class TestSynthesisAgent:
             _make_paper("doc-2", finding_id="f-2", chunk_id="c2", page=2),
         ]
 
-        service, _ = _mock_service([SimpleNamespace(text="{invalid json")])
+        service, _ = _mock_service([SimpleNamespace(output_text="{invalid json")])
         agent = SynthesisAgent(service)
         result = agent.synthesize(papers)
 

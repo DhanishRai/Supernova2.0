@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import sys
-import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -37,7 +36,7 @@ from member2_ai.orchestrator.workflow import ResearchWorkflow
 
 def _mock_gemini_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
     mock_client = MagicMock()
-    mock_client.models.generate_content.side_effect = responses
+    mock_client.interactions.create.side_effect = responses
     service = GeminiService(
         client=mock_client,
         max_retries=0,
@@ -49,7 +48,7 @@ def _mock_gemini_service(responses: list[object]) -> tuple[GeminiService, MagicM
 
 
 def _json_response(payload: dict) -> SimpleNamespace:
-    return SimpleNamespace(text=json.dumps(payload))
+    return SimpleNamespace(output_text=json.dumps(payload))
 
 
 def _sample_chunks() -> list[DocumentChunk]:
@@ -225,6 +224,86 @@ def _make_workflow_responses() -> list[SimpleNamespace]:
 
 
 class TestResearchWorkflow:
+    def test_single_document_full_agent_workflow_with_controlled_gemini_responses(self) -> None:
+        chunk = DocumentChunk(
+            document_id="offline-paper",
+            chunk_id="offline-c1",
+            page=1,
+            text="A short classroom trial found improved delayed recall after spaced retrieval.",
+        )
+        responses = {
+            "_BatchExtractionResponse": {
+                "research_topic": "Spaced retrieval",
+                "research_problem": "Whether retrieval improves delayed recall.",
+                "objectives": ["Measure delayed recall."],
+                "concepts": [{
+                    "name": "Spaced retrieval",
+                    "description": "Recall practice separated over time.",
+                    "source_chunk_ids": ["offline-c1"],
+                }],
+                "methodologies": [{
+                    "name": "Classroom trial",
+                    "description": "A classroom comparison of retrieval and rereading.",
+                    "source_chunk_ids": ["offline-c1"],
+                }],
+                "findings": [{
+                    "statement": "Spaced retrieval improved delayed recall.",
+                    "evidence": "The retrieval group recalled more after one week.",
+                    "source_chunk_id": "offline-c1",
+                    "page": 1,
+                }],
+                "limitations": [{
+                    "description": "The follow-up lasted one week.",
+                    "source_chunk_ids": ["offline-c1"],
+                }],
+            },
+            "_GraphRelationshipsResponse": {"relationships": []},
+            "_GapAnalysisLLMResponse": {
+                "methodological_weaknesses": [],
+                "underexplored_areas": [],
+                "potential_research_gaps": [],
+                "uncertainties": [],
+            },
+        }
+        client = MagicMock()
+
+        def respond(**request):
+            schema_name = request["response_format"]["title"]
+            return _json_response(responses[schema_name])
+
+        client.interactions.create.side_effect = respond
+        service = GeminiService(
+            client=client,
+            model="offline-test-model",
+            max_retries=0,
+            retry_base_delay=0,
+            retry_max_delay=0,
+            load_env=False,
+        )
+
+        result = ResearchWorkflow(gemini_service=service).run([chunk])
+
+        assert result.processing_status == ProcessingStatus.COMPLETED
+        assert [doc.document_id for doc in result.extracted_knowledge] == ["offline-paper"]
+        assert result.extracted_knowledge[0].findings[0].source_references[0] == SourceReference(
+            document_id="offline-paper", chunk_id="offline-c1", page=1,
+            quote="The retrieval group recalled more after one week.",
+        )
+        assert result.synthesis is not None
+        assert result.synthesis.document_ids == ["offline-paper"]
+        assert result.knowledge_graph is not None and result.knowledge_graph.nodes
+        assert result.gap_analysis is not None
+        assert result.node_statuses == {
+            "extraction": "completed",
+            "synthesis": "completed",
+            "knowledge_graph": "completed",
+            "gap_analysis": "completed",
+            "consolidation": "completed",
+        }
+        assert result.processing_errors == []
+        assert client.interactions.create.call_count == 3
+        json.dumps(result.to_json_dict())
+
     def test_complete_multi_document_workflow_and_deduplicated_chunks(self) -> None:
         # Include a duplicate chunk to verify deduplication prevents redundant Gemini calls.
         # Graph and gap agents are mocked to avoid non-deterministic parallel-branch call ordering.
@@ -303,7 +382,7 @@ class TestResearchWorkflow:
         assert result.document_coverage["paper-2"]["in_gap_analysis"] is True
 
         # 2 extractions + 1 synthesis = 3 Gemini calls (graph + gap use mocked agents)
-        assert mock_client.models.generate_content.call_count == 3
+        assert mock_client.interactions.create.call_count == 3
 
         json_payload = result.to_json_dict()
         assert json_payload["processing_status"] == "completed"
@@ -315,7 +394,7 @@ class TestResearchWorkflow:
 
         result = workflow.run([])
 
-        mock_client.models.generate_content.assert_not_called()
+        mock_client.interactions.create.assert_not_called()
         assert result.processing_status == ProcessingStatus.FAILED
         assert result.extracted_knowledge == []
         assert result.synthesis is None
@@ -510,7 +589,7 @@ class TestResearchWorkflow:
                     "limitations": [],
                 }
             ),
-            SimpleNamespace(text="{bad json"),
+            SimpleNamespace(output_text="{bad json"),
             _json_response({"relationships": []}),
             _json_response(
                 {
@@ -538,24 +617,27 @@ class TestResearchWorkflow:
         )
         assert result.document_coverage["paper-1"]["extraction_errors"] == 1
 
-    def test_workflow_timeout_returns_structured_timeout_error(self) -> None:
-        def slow_extract(chunks):
-            time.sleep(0.25)
-            return []
-
+    def test_injected_workflow_runs_inline_without_background_threads(self) -> None:
+        extracted = [ExtractedKnowledge(document_id="paper-1", research_problem="Offline workflow.")]
         extraction_agent = MagicMock(spec=ExtractionAgent)
-        extraction_agent.extract.side_effect = slow_extract
+        extraction_agent.extract.return_value = extracted
+        synthesis_agent = MagicMock(spec=SynthesisAgent)
+        synthesis_agent.synthesize.return_value = ResearchSynthesis(document_ids=["paper-1"])
+        graph_agent = MagicMock(spec=KnowledgeGraphAgent)
+        graph_agent.build_graph.return_value = KnowledgeGraph(nodes=[], edges=[])
+        gap_agent = MagicMock(spec=GapAnalysisAgent)
+        gap_agent.analyze.return_value = GapAnalysis(document_ids=["paper-1"])
 
         workflow = ResearchWorkflow(
             extraction_agent=extraction_agent,
-            synthesis_agent=MagicMock(spec=SynthesisAgent),
-            knowledge_graph_agent=MagicMock(spec=KnowledgeGraphAgent),
-            gap_analysis_agent=MagicMock(spec=GapAnalysisAgent),
-            workflow_timeout_seconds=0.05,
+            synthesis_agent=synthesis_agent,
+            knowledge_graph_agent=graph_agent,
+            gap_analysis_agent=gap_agent,
         )
-
         result = workflow.run(_sample_chunks()[:1])
 
-        assert result.processing_status == ProcessingStatus.FAILED
-        assert result.node_statuses.get("workflow") == "timed_out"
-        assert result.processing_errors[0].error_type == "TimeoutError"
+        assert result.processing_status == ProcessingStatus.COMPLETED
+        assert result.extracted_knowledge == extracted
+        assert all(result.node_statuses[name] == "completed" for name in (
+            "extraction", "synthesis", "knowledge_graph", "gap_analysis", "consolidation"
+        ))

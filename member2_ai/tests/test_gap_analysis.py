@@ -39,7 +39,7 @@ from member2_ai.prompts.gap_analysis_prompt import GAP_ANALYSIS_SYSTEM_PROMPT
 
 def _mock_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
     mock_client = MagicMock()
-    mock_client.models.generate_content.side_effect = responses
+    mock_client.interactions.create.side_effect = responses
     service = GeminiService(
         client=mock_client,
         max_retries=0,
@@ -51,7 +51,7 @@ def _mock_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
 
 
 def _json_response(payload: dict) -> SimpleNamespace:
-    return SimpleNamespace(text=json.dumps(payload))
+    return SimpleNamespace(output_text=json.dumps(payload))
 
 
 def _sample_papers() -> tuple[list[ExtractedKnowledge], ResearchSynthesis, KnowledgeGraph]:
@@ -265,8 +265,8 @@ class TestGapAnalysisAgent:
         assert "reviewed" in gap.qualification.lower()
         assert gap.uncertainty
 
-        _, call_kwargs = mock_client.models.generate_content.call_args
-        assert call_kwargs["config"].system_instruction == GAP_ANALYSIS_SYSTEM_PROMPT
+        _, call_kwargs = mock_client.interactions.create.call_args
+        assert call_kwargs["system_instruction"] == GAP_ANALYSIS_SYSTEM_PROMPT
 
     def test_weak_evidence_and_missing_citations_lower_confidence_and_distinguish_from_contradiction(
         self,
@@ -362,7 +362,7 @@ class TestGapAnalysisAgent:
         agent = GapAnalysisAgent(service)
 
         empty_result = agent.analyze([])
-        mock_client.models.generate_content.assert_not_called()
+        mock_client.interactions.create.assert_not_called()
         assert empty_result.document_ids == []
         assert empty_result.potential_research_gaps == []
         assert any("no extracted documents" in u.lower() for u in empty_result.uncertainties)
@@ -375,7 +375,7 @@ class TestGapAnalysisAgent:
             findings=[],
             limitations=[Limitation(description="Single dataset only.")],
         )
-        failing_service, _ = _mock_service([SimpleNamespace(text="{malformed")])
+        failing_service, _ = _mock_service([SimpleNamespace(output_text="{malformed")])
         failing_agent = GapAnalysisAgent(failing_service)
 
         solo_result = failing_agent.analyze([single_doc])

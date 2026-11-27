@@ -51,7 +51,7 @@ from member2_ai.agents.schemas import (
 
 def _mock_gemini_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
     mock_client = MagicMock()
-    mock_client.models.generate_content.side_effect = responses
+    mock_client.interactions.create.side_effect = responses
     return (
         GeminiService(
             client=mock_client,
@@ -65,7 +65,7 @@ def _mock_gemini_service(responses: list[object]) -> tuple[GeminiService, MagicM
 
 
 def _json_resp(payload: object) -> SimpleNamespace:
-    return SimpleNamespace(text=json.dumps(payload))
+    return SimpleNamespace(output_text=json.dumps(payload))
 
 
 def _sample_document(doc_id: str = "paper-1") -> ExtractedKnowledge:
@@ -321,7 +321,7 @@ class TestLearningAgent:
 
         assert isinstance(result, LearningPath)
         # Verify the user_level was forwarded in the prompt (call arg contains "BEGINNER")
-        call_args = mock_client.models.generate_content.call_args
+        call_args = mock_client.interactions.create.call_args
         prompt_text = str(call_args)
         assert "BEGINNER" in prompt_text
 
@@ -515,7 +515,7 @@ class TestLearningAgent:
             agent.generate_active_recall([])
 
         # No Gemini calls made for empty input
-        mock_client.models.generate_content.assert_not_called()
+        mock_client.interactions.create.assert_not_called()
 
     def test_revision_recommendations(self) -> None:
         """Incorrect question IDs are mapped to concepts the learner should revisit."""

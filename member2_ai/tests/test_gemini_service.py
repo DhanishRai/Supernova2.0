@@ -10,7 +10,6 @@ from unittest.mock import MagicMock, patch
 
 import httpx2
 import pytest
-from google.genai import errors as genai_errors
 from pydantic import ValidationError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -108,10 +107,18 @@ def _sample_extracted_knowledge_dict() -> dict:
 def _make_mock_client(side_effect_or_texts) -> MagicMock:
     client = MagicMock()
     if callable(side_effect_or_texts) or isinstance(side_effect_or_texts, list):
-        client.models.generate_content.side_effect = side_effect_or_texts
+        client.interactions.create.side_effect = side_effect_or_texts
     else:
-        client.models.generate_content.return_value = SimpleNamespace(text=side_effect_or_texts)
+        client.interactions.create.return_value = SimpleNamespace(output_text=side_effect_or_texts)
     return client
+
+
+class _InteractionsHTTPError(Exception):
+    """Mock the status_code-bearing errors raised by the SDK Interactions resource."""
+
+    def __init__(self, status_code: int, message: str = "mock interactions error") -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class TestSchemas:
@@ -182,7 +189,8 @@ class TestGeminiServiceInitialization:
             _, kwargs = mock_client_cls.call_args
             assert kwargs["api_key"] == "fake-test-key"
             assert kwargs["http_options"].timeout == 30000
-            mock_client.models.generate_content.assert_not_called()
+            assert kwargs["http_options"].retry_options.attempts == 1
+            mock_client.interactions.create.assert_not_called()
 
     def test_defaults_model_when_env_unset(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("GEMINI_API_KEY", "fake-test-key")
@@ -191,6 +199,12 @@ class TestGeminiServiceInitialization:
         with patch("member2_ai.agents.gemini_service.genai.Client"):
             service = GeminiService(load_env=False)
             assert service.model == DEFAULT_GEMINI_MODEL
+
+    def test_api_version_environment_setting_is_used_by_installed_sdk(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("GEMINI_API_KEY", "fake-test-key")
+        monkeypatch.setenv("GOOGLE_GENAI_API_VERSION", "v1beta")
+        service = GeminiService(load_env=False)
+        assert service._client._api_client._http_options.api_version == "v1beta"
 
 
 class TestGeminiServiceStructuredGeneration:
@@ -207,19 +221,29 @@ class TestGeminiServiceStructuredGeneration:
             ExtractedKnowledge,
             system_prompt=system_prompt,
             model="gemini-2.5-pro",
+            max_output_tokens=1200,
         )
 
         assert isinstance(result, ExtractedKnowledge)
         assert result.document_id == "doc-001"
         assert result.concepts[0].name == "Retrieval-Augmented Synthesis"
 
-        mock_client.models.generate_content.assert_called_once()
-        _, call_kwargs = mock_client.models.generate_content.call_args
+        mock_client.interactions.create.assert_called_once()
+        _, call_kwargs = mock_client.interactions.create.call_args
         assert call_kwargs["model"] == "gemini-2.5-pro"
-        assert call_kwargs["contents"] == chunk_content
-        assert call_kwargs["config"].system_instruction == system_prompt
-        assert call_kwargs["config"].response_mime_type == "application/json"
-        assert call_kwargs["config"].response_schema is ExtractedKnowledge
+        assert call_kwargs["input"] == chunk_content
+        assert call_kwargs["system_instruction"] == system_prompt
+        assert call_kwargs["response_format"] == ExtractedKnowledge.model_json_schema()
+        assert call_kwargs["generation_config"]["temperature"] == 0.2
+        assert call_kwargs["generation_config"]["max_output_tokens"] == 1200
+        assert call_kwargs["timeout"] == 30.0
+
+    def test_optional_generation_settings_are_omitted_when_unset(self) -> None:
+        mock_client = _make_mock_client(json.dumps(_sample_extracted_knowledge_dict()))
+        service = GeminiService(client=mock_client, load_env=False)
+        service.generate_json("Extract knowledge.", ExtractedKnowledge, temperature=None)
+        request = mock_client.interactions.create.call_args.kwargs
+        assert "generation_config" not in request
 
     def test_malformed_json_raises_without_retry(self) -> None:
         mock_client = _make_mock_client("{bad json")
@@ -234,7 +258,7 @@ class TestGeminiServiceStructuredGeneration:
         with pytest.raises(GeminiMalformedResponseError):
             service.generate_json("Some input text", ExtractedKnowledge)
 
-        assert mock_client.models.generate_content.call_count == 1
+        assert mock_client.interactions.create.call_count == 1
         assert sleeps == []
 
     def test_empty_response_raises_malformed_error(self) -> None:
@@ -243,6 +267,15 @@ class TestGeminiServiceStructuredGeneration:
 
         with pytest.raises(GeminiMalformedResponseError):
             service.generate_json("Some input text", ExtractedKnowledge)
+
+    @pytest.mark.parametrize("response", [SimpleNamespace(), {"text": "{}"}, SimpleNamespace(output_text=123)])
+    def test_missing_or_unexpected_output_text_raises_without_retry(self, response) -> None:
+        mock_client = MagicMock()
+        mock_client.interactions.create.return_value = response
+        service = GeminiService(client=mock_client, max_retries=2, load_env=False)
+        with pytest.raises(GeminiMalformedResponseError):
+            service.generate_json("Some input text", ExtractedKnowledge)
+        assert mock_client.interactions.create.call_count == 1
 
     def test_schema_validation_error_raises_without_retry(self) -> None:
         invalid_schema_json = json.dumps({"document_id": "doc-001"})  # missing research_problem
@@ -258,17 +291,14 @@ class TestGeminiServiceStructuredGeneration:
         with pytest.raises(GeminiValidationError):
             service.generate_json("Some input text", ExtractedKnowledge)
 
-        assert mock_client.models.generate_content.call_count == 1
+        assert mock_client.interactions.create.call_count == 1
         assert sleeps == []
 
 
 class TestGeminiServiceRetryAndErrorHandling:
     def test_rate_limit_retries_with_bounded_exponential_backoff_then_succeeds(self) -> None:
-        rate_limit_err = genai_errors.ClientError(
-            429,
-            {"error": {"code": 429, "message": "Quota exceeded", "status": "RESOURCE_EXHAUSTED"}},
-        )
-        valid_resp = SimpleNamespace(text=json.dumps(_sample_extracted_knowledge_dict()))
+        rate_limit_err = _InteractionsHTTPError(429)
+        valid_resp = SimpleNamespace(output_text=json.dumps(_sample_extracted_knowledge_dict()))
         mock_client = _make_mock_client([rate_limit_err, rate_limit_err, valid_resp])
         sleeps: list[float] = []
 
@@ -283,14 +313,11 @@ class TestGeminiServiceRetryAndErrorHandling:
 
         result = service.generate_json("Extract knowledge.", ExtractedKnowledge)
         assert result.document_id == "doc-001"
-        assert mock_client.models.generate_content.call_count == 3
+        assert mock_client.interactions.create.call_count == 3
         assert sleeps == [1.0, 2.0]
 
     def test_rate_limit_exhausted_raises_rate_limit_error(self) -> None:
-        rate_limit_err = genai_errors.ClientError(
-            429,
-            {"error": {"code": 429, "message": "Quota exceeded", "status": "RESOURCE_EXHAUSTED"}},
-        )
+        rate_limit_err = _InteractionsHTTPError(429)
         mock_client = _make_mock_client([rate_limit_err, rate_limit_err, rate_limit_err])
         sleeps: list[float] = []
 
@@ -307,7 +334,7 @@ class TestGeminiServiceRetryAndErrorHandling:
             service.generate_json("Extract knowledge.", ExtractedKnowledge)
 
         assert exc_info.value.status_code == 429
-        assert mock_client.models.generate_content.call_count == 3
+        assert mock_client.interactions.create.call_count == 3
         assert sleeps == [1.5, 2.0]  # capped at retry_max_delay=2.0
 
     def test_timeout_retries_and_raises_timeout_error_when_exhausted(self) -> None:
@@ -328,15 +355,12 @@ class TestGeminiServiceRetryAndErrorHandling:
         with pytest.raises(GeminiTimeoutError):
             service.generate_json("Extract knowledge.", ExtractedKnowledge)
 
-        assert mock_client.models.generate_content.call_count == 2
+        assert mock_client.interactions.create.call_count == 2
         assert sleeps == [0.5]
 
     def test_server_error_retries_and_recovers(self) -> None:
-        server_err = genai_errors.ServerError(
-            503,
-            {"error": {"code": 503, "message": "Service unavailable", "status": "UNAVAILABLE"}},
-        )
-        valid_resp = SimpleNamespace(text=json.dumps(_sample_extracted_knowledge_dict()))
+        server_err = _InteractionsHTTPError(503)
+        valid_resp = SimpleNamespace(output_text=json.dumps(_sample_extracted_knowledge_dict()))
         mock_client = _make_mock_client([server_err, valid_resp])
         sleeps: list[float] = []
 
@@ -354,10 +378,7 @@ class TestGeminiServiceRetryAndErrorHandling:
         assert sleeps == [0.25]
 
     def test_non_retryable_client_error_fails_immediately(self) -> None:
-        bad_request_err = genai_errors.ClientError(
-            400,
-            {"error": {"code": 400, "message": "Invalid argument", "status": "INVALID_ARGUMENT"}},
-        )
+        bad_request_err = _InteractionsHTTPError(400, "Invalid argument secret-marker")
         mock_client = _make_mock_client([bad_request_err])
         sleeps: list[float] = []
 
@@ -372,5 +393,6 @@ class TestGeminiServiceRetryAndErrorHandling:
             service.generate_json("Extract knowledge.", ExtractedKnowledge)
 
         assert exc_info.value.status_code == 400
-        assert mock_client.models.generate_content.call_count == 1
+        assert "secret-marker" not in str(exc_info.value)
+        assert mock_client.interactions.create.call_count == 1
         assert sleeps == []

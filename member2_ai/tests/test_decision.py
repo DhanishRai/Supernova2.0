@@ -21,7 +21,7 @@ from member2_ai.agents.schemas import ExtractedKnowledge, Finding, Limitation, M
 
 def _service(payload: object) -> tuple[GeminiService, MagicMock]:
     client = MagicMock()
-    client.models.generate_content.return_value = SimpleNamespace(text=json.dumps(payload))
+    client.interactions.create.return_value = SimpleNamespace(output_text=json.dumps(payload))
     return GeminiService(client=client, max_retries=0, load_env=False), client
 
 
@@ -95,7 +95,7 @@ class TestDecisionSupportAgent:
 
     def test_invalid_gemini_json_raises_service_error(self) -> None:
         client = MagicMock()
-        client.models.generate_content.return_value = SimpleNamespace(text="{broken json")
+        client.interactions.create.return_value = SimpleNamespace(output_text="{broken json")
         service = GeminiService(client=client, max_retries=0, load_env=False)
         with pytest.raises(GeminiMalformedResponseError):
             DecisionSupportAgent(service).generate_decision_report(_documents(), DecisionInput(decision_question="Choose."))
@@ -104,7 +104,7 @@ class TestDecisionSupportAgent:
         service, client = _service(_response())
         with pytest.raises(ValueError, match="At least one"):
             DecisionSupportAgent(service).generate_decision_report([], DecisionInput(decision_question="Choose."))
-        client.models.generate_content.assert_not_called()
+        client.interactions.create.assert_not_called()
 
     def test_report_serializes_to_json(self) -> None:
         service, _ = _service(_response())

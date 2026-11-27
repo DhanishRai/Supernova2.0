@@ -40,7 +40,7 @@ from member2_ai.prompts.graph_prompt import GRAPH_RELATIONSHIP_SYSTEM_PROMPT
 
 def _mock_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
     mock_client = MagicMock()
-    mock_client.models.generate_content.side_effect = responses
+    mock_client.interactions.create.side_effect = responses
     service = GeminiService(
         client=mock_client,
         max_retries=0,
@@ -52,7 +52,7 @@ def _mock_service(responses: list[object]) -> tuple[GeminiService, MagicMock]:
 
 
 def _json_response(payload: dict) -> SimpleNamespace:
-    return SimpleNamespace(text=json.dumps(payload))
+    return SimpleNamespace(output_text=json.dumps(payload))
 
 
 def _sample_documents() -> list[ExtractedKnowledge]:
@@ -213,8 +213,8 @@ class TestKnowledgeGraphAgent:
         assert "nodes" in json_payload and "edges" in json_payload
         json.dumps(json_payload)  # Must be strictly JSON-serializable for Member 3
 
-        _, call_kwargs = mock_client.models.generate_content.call_args
-        assert call_kwargs["config"].system_instruction == GRAPH_RELATIONSHIP_SYSTEM_PROMPT
+        _, call_kwargs = mock_client.interactions.create.call_args
+        assert call_kwargs["system_instruction"] == GRAPH_RELATIONSHIP_SYSTEM_PROMPT
 
     def test_duplicate_node_handling_merges_source_document_ids(self) -> None:
         docs = _sample_documents()
@@ -448,7 +448,7 @@ class TestKnowledgeGraphAgent:
 
         graph = agent.build_graph([], synthesis=None)
 
-        mock_client.models.generate_content.assert_not_called()
+        mock_client.interactions.create.assert_not_called()
         assert graph.nodes == []
         assert graph.edges == []
         assert graph.warnings == []
@@ -456,7 +456,7 @@ class TestKnowledgeGraphAgent:
 
     def test_gemini_failure_preserves_deterministic_graph_with_warning(self) -> None:
         docs = _sample_documents()[:1]
-        service, _ = _mock_service([SimpleNamespace(text="{bad json")])
+        service, _ = _mock_service([SimpleNamespace(output_text="{bad json")])
         agent = KnowledgeGraphAgent(service)
 
         graph = agent.build_graph(docs)

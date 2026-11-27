@@ -67,9 +67,12 @@ def get_agent_runtime(request: Request) -> AgentRuntime:
     if runtime is not None:
         return runtime
     try:
+        # The workflow creates its own Gemini client inside a supervised child
+        # process. Learning and decision requests continue to use this API worker's
+        # service instance.
         service = GeminiService()
         runtime = AgentRuntime(
-            workflow=ResearchWorkflow(gemini_service=service),
+            workflow=ResearchWorkflow(process_isolated=True),
             learning_agent=LearningAgent(service),
             decision_agent=DecisionSupportAgent(service),
         )

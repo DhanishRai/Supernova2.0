@@ -23,7 +23,7 @@ from member2_ai.prompts.extraction_prompt import EXTRACTION_SYSTEM_PROMPT
 
 def _mock_service(responses: list[object], *, max_retries: int = 0) -> tuple[GeminiService, MagicMock]:
     mock_client = MagicMock()
-    mock_client.models.generate_content.side_effect = responses
+    mock_client.interactions.create.side_effect = responses
     service = GeminiService(
         client=mock_client,
         max_retries=max_retries,
@@ -35,7 +35,7 @@ def _mock_service(responses: list[object], *, max_retries: int = 0) -> tuple[Gem
 
 
 def _json_response(payload: dict) -> SimpleNamespace:
-    return SimpleNamespace(text=json.dumps(payload))
+    return SimpleNamespace(output_text=json.dumps(payload))
 
 
 class TestExtractionAgent:
@@ -131,10 +131,10 @@ class TestExtractionAgent:
         assert len(result.methodologies) == 1
         assert len(result.limitations) == 1
 
-        _, call_kwargs = mock_client.models.generate_content.call_args
-        assert call_kwargs["config"].system_instruction == EXTRACTION_SYSTEM_PROMPT
-        assert "chunk_id=c1" in call_kwargs["contents"]
-        assert "chunk_id=c2" in call_kwargs["contents"]
+        _, call_kwargs = mock_client.interactions.create.call_args
+        assert call_kwargs["system_instruction"] == EXTRACTION_SYSTEM_PROMPT
+        assert "chunk_id=c1" in call_kwargs["input"]
+        assert "chunk_id=c2" in call_kwargs["input"]
 
     def test_multiple_chunks_from_one_document_batched(self) -> None:
         chunks = [
@@ -192,7 +192,7 @@ class TestExtractionAgent:
 
         result = agent.extract_document(chunks)
 
-        assert mock_client.models.generate_content.call_count == 2
+        assert mock_client.interactions.create.call_count == 2
         assert result.document_id == "doc-a"
         assert result.research_topic == "Multi-Agent Study Systems"
         assert result.research_problem == "Manual note-taking is slow."
@@ -297,7 +297,7 @@ class TestExtractionAgent:
             DocumentChunk(document_id="doc-bad", chunk_id="c2", page=2, text="Second chunk."),
         ]
 
-        service, _ = _mock_service([SimpleNamespace(text="{malformed json")])
+        service, _ = _mock_service([SimpleNamespace(output_text="{malformed json")])
         agent = ExtractionAgent(service, batch_size=4)
 
         result = agent.extract_document(chunks)

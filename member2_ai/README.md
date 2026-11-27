@@ -35,13 +35,13 @@ member2_ai/
    ```bash
    cp member2_ai/.env.example member2_ai/.env
    ```
-3. Set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, defaulting to `gemini-2.5-flash`).
+3. Set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, defaulting to `gemini-3.5-flash`).
 
 ## Key Features
 
-- **Official Google Gen AI SDK** (`google-genai`) configured via `GEMINI_API_KEY` and `GEMINI_MODEL`.
-- **Prompt/Content Separation**: `system_prompt` maps to `GenerateContentConfig.system_instruction` while `content` maps to `contents`.
-- **Structured JSON & Pydantic Validation**: Enforces `response_mime_type="application/json"` with `response_schema` and validates parsed JSON into Pydantic models.
+- **Official Google Gen AI SDK** (`google-genai`) using the Interactions API, configured via `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GOOGLE_GENAI_API_VERSION`.
+- **Prompt/Content Separation**: `system_prompt` maps to the Interactions API `system_instruction` field while content maps to `input`.
+- **Structured JSON & Pydantic Validation**: Supplies each Pydantic JSON schema as `response_format` and validates returned `output_text` into the requested model.
 - **Resilient Error Handling**: Bounded exponential backoff retries for timeouts, rate limits (`429`), and transient server/network errors; fast failure on malformed JSON, schema violations, and non-retryable client errors.
 
 ## Running Unit Tests
