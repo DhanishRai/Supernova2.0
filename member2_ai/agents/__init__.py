@@ -2,6 +2,20 @@
 
 from .extraction_agent import ExtractionAgent
 from .gap_analysis_agent import GapAnalysisAgent
+from .learning_agent import (
+    ActiveRecallQuestion,
+    ConceptExplanation,
+    LearningAgent,
+    LearningPath,
+    LearningPathInput,
+    LearningStep,
+    Quiz,
+    QuizDifficulty,
+    QuizInput,
+    QuizQuestion,
+    RevisionRecommendation,
+    UserLevel,
+)
 from .gemini_service import (
     DEFAULT_GEMINI_MODEL,
     GeminiAPIError,
@@ -48,10 +62,12 @@ from .schemas import (
 from .synthesis_agent import SynthesisAgent
 
 __all__ = [
+    "ActiveRecallQuestion",
     "ChunkProcessingError",
     "CommonFinding",
     "CommonTopic",
     "Concept",
+    "ConceptExplanation",
     "ContradictoryFinding",
     "DEFAULT_GEMINI_MODEL",
     "DocumentChunk",
@@ -76,18 +92,28 @@ __all__ = [
     "GraphNode",
     "KnowledgeGraph",
     "KnowledgeGraphAgent",
+    "LearningAgent",
+    "LearningPath",
+    "LearningPathInput",
+    "LearningStep",
     "Limitation",
     "MethodologicalWeakness",
     "Methodology",
     "MethodologyComparison",
     "NodeType",
     "PotentialResearchGap",
+    "Quiz",
+    "QuizDifficulty",
+    "QuizInput",
+    "QuizQuestion",
     "RecurringLimitation",
     "RelationshipType",
     "ResearchSynthesis",
     "ResearchTrend",
+    "RevisionRecommendation",
     "SourceReference",
     "SynthesisAgent",
     "SynthesisCoverage",
     "UnderexploredArea",
+    "UserLevel",
 ]
