@@ -36,10 +36,10 @@ export function ResearchIntelligence() {
       </div>
 
       {!hasCompleted ? (
-        <Empty className="py-16">
+        <Empty className="py-16 bg-white/70 border-2 border-dashed border-border">
           <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <BrainCircuit className="size-6" />
+            <EmptyMedia variant="icon" className="bg-emerald-100">
+              <BrainCircuit className="size-6 text-foreground" />
             </EmptyMedia>
             <EmptyTitle>No research intelligence available</EmptyTitle>
             <EmptyDescription>
@@ -54,7 +54,7 @@ export function ResearchIntelligence() {
           </EmptyContent>
         </Empty>
       ) : (
-        <Card>
+        <Card className="bg-emerald-50/80 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Layers className="size-4" />
@@ -65,7 +65,7 @@ export function ResearchIntelligence() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="rounded-base border-2 border-border bg-secondary-background p-6 text-center space-y-2">
+            <div className="rounded-base border-2 border-border bg-white p-6 text-center space-y-2 shadow-sm">
               <BrainCircuit className="size-10 mx-auto text-foreground/70" />
               <h3 className="font-heading text-base">Synthesis & Contradiction Matrix (Phase 3)</h3>
               <p className="text-xs max-w-md mx-auto text-muted-foreground">

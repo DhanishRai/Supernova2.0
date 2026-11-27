@@ -14,7 +14,6 @@ import {
   EmptyMedia,
   EmptyTitle,
   EmptyDescription,
-  EmptyContent,
 } from '@/components/ui/empty'
 import {
   FileText,
@@ -52,57 +51,70 @@ export function Dashboard() {
         </p>
       </div>
 
-      {/* Stat Cards */}
+      {/* Stat Cards - Harmonious low-intensity pastel accents */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card className="p-4 bg-yellow-100">
+        {/* Total Papers: Warm Amber */}
+        <Card className="p-4 bg-amber-100 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-heading uppercase text-muted-foreground">Papers</span>
-            <FileText className="size-4 text-muted-foreground" />
+            <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Papers</span>
+            <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-amber-200">
+              <FileText className="size-3.5 text-foreground" />
+            </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-heading">{totalUploaded}</span>
-            <span className="text-xs text-muted-foreground">in workspace</span>
+            <span className="text-2xl font-heading leading-tight">{totalUploaded}</span>
+            <span className="text-xs text-foreground/60">in workspace</span>
           </div>
         </Card>
 
-        <Card className="p-4 bg-yellow-100">
+        {/* Processing: Soft Sky */}
+        <Card className="p-4 bg-sky-100 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-heading uppercase text-muted-foreground">Processing</span>
-            <Loader2 className={`size-4 text-muted-foreground ${isProcessing ? 'animate-spin' : ''}`} />
+            <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Processing</span>
+            <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-sky-200">
+              <Loader2 className={`size-3.5 text-foreground ${isProcessing ? 'animate-spin' : ''}`} />
+            </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-heading">{processingDocs.length}</span>
-            <span className="text-xs text-muted-foreground">in pipeline</span>
+            <span className="text-2xl font-heading leading-tight">{processingDocs.length}</span>
+            <span className="text-xs text-foreground/60">in pipeline</span>
           </div>
         </Card>
 
-        <Card className="p-4 bg-yellow-100">
+        {/* Completed: Soft Mint Emerald */}
+        <Card className="p-4 bg-emerald-100 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-heading uppercase text-muted-foreground">Completed</span>
-            <CheckCircle className="size-4 text-muted-foreground" />
+            <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Completed</span>
+            <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-emerald-200">
+              <CheckCircle className="size-3.5 text-foreground" />
+            </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-heading">{completedDocs.length}</span>
-            <span className="text-xs text-muted-foreground">indexed</span>
+            <span className="text-2xl font-heading leading-tight">{completedDocs.length}</span>
+            <span className="text-xs text-foreground/60">indexed</span>
           </div>
         </Card>
 
-        <Card className="p-4 bg-yellow-100">
+        {/* Failed: Soft Rose */}
+        <Card className="p-4 bg-rose-100 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-heading uppercase text-muted-foreground">Failed</span>
-            <AlertTriangle className="size-4 text-muted-foreground" />
+            <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Failed</span>
+            <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-rose-200">
+              <AlertTriangle className="size-3.5 text-foreground" />
+            </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-heading">{failedDocs.length}</span>
-            <span className="text-xs text-muted-foreground">errors</span>
+            <span className="text-2xl font-heading leading-tight">{failedDocs.length}</span>
+            <span className="text-xs text-foreground/60">errors</span>
           </div>
         </Card>
       </div>
 
       {/* Upload and Processing Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Upload Card: Subtle Warm Cream */}
         <div className="lg:col-span-6 space-y-4">
-          <Card className="bg-yellow-100">
+          <Card className="bg-amber-50/80 border-2 border-border shadow-shadow">
             <CardHeader>
               <CardTitle>Upload Papers</CardTitle>
               <CardDescription>
@@ -115,15 +127,16 @@ export function Dashboard() {
           </Card>
         </div>
 
+        {/* Processing Pipeline Card: Subtle Sky Tint */}
         <div className="lg:col-span-6 space-y-4">
-          <Card className="bg-yellow-100">
+          <Card className="bg-sky-50/80 border-2 border-border shadow-shadow">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle>Processing Pipeline</CardTitle>
                 <CardDescription>Live ingestion and extraction status.</CardDescription>
               </div>
               {isProcessing && (
-                <Badge variant="neutral" className="gap-1.5 font-medium">
+                <Badge variant="neutral" className="gap-1.5 font-medium bg-sky-200 border-2 border-border">
                   <Loader2 className="size-3 animate-spin" />
                   Active
                 </Badge>
@@ -138,8 +151,8 @@ export function Dashboard() {
 
       {/* Knowledge Overview and Research Insights */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Knowledge Overview Card */}
-        <Card className="bg-yellow-100">
+        {/* Knowledge Overview Card: Soft Lavender */}
+        <Card className="bg-violet-50/90 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle>Knowledge Overview</CardTitle>
             <CardDescription>
@@ -152,16 +165,18 @@ export function Dashboard() {
                 <p className="text-xs font-heading text-muted-foreground">
                   Building graph representation...
                 </p>
-                <Skeleton className="h-6 w-3/4" />
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-6 w-1/2" />
+                <Skeleton className="h-6 w-3/4 bg-white/80" />
+                <Skeleton className="h-16 w-full bg-white/80" />
+                <Skeleton className="h-6 w-1/2 bg-white/80" />
               </div>
             ) : hasCompletedData ? (
               <div className="space-y-4">
-                <div className="rounded-base border-2 border-border bg-secondary-background p-4 space-y-2">
+                <div className="rounded-base border-2 border-border bg-white p-4 space-y-2 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="font-heading text-sm">Indexed Corpus</span>
-                    <Badge variant="neutral">{completedDocs.length} Paper(s)</Badge>
+                    <Badge variant="neutral" className="bg-violet-100 border-2 border-border">
+                      {completedDocs.length} Paper(s)
+                    </Badge>
                   </div>
                   <ul className="text-xs space-y-1 list-disc list-inside text-foreground/80">
                     {completedDocs.map((doc) => (
@@ -172,16 +187,22 @@ export function Dashboard() {
                   </ul>
                 </div>
 
-                <Button nativeButton={false} variant="neutral" size="sm" render={<Link to="/knowledge-map" />} className="w-full gap-2">
+                <Button
+                  nativeButton={false}
+                  variant="neutral"
+                  size="sm"
+                  render={<Link to="/knowledge-map" />}
+                  className="w-full gap-2 bg-violet-200 hover:bg-violet-300 text-foreground border-2 border-border shadow-shadow"
+                >
                   <Network className="size-4" />
                   Explore Knowledge Map
                   <ArrowRight className="size-3.5 ml-auto" />
                 </Button>
               </div>
             ) : (
-              <Empty className="py-8">
+              <Empty className="py-8 bg-white/70 border-2 border-dashed border-border">
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">
+                  <EmptyMedia variant="icon" className="bg-violet-100">
                     <Network className="size-5" />
                   </EmptyMedia>
                   <EmptyTitle>No knowledge mapped yet</EmptyTitle>
@@ -194,8 +215,8 @@ export function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Research Insights Card */}
-        <Card className="bg-yellow-100">
+        {/* Research Insights Card: Soft Sage / Mint */}
+        <Card className="bg-emerald-50/90 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle>Research Insights</CardTitle>
             <CardDescription>
@@ -208,29 +229,35 @@ export function Dashboard() {
                 <p className="text-xs font-heading text-muted-foreground">
                   Synthesizing key findings...
                 </p>
-                <Skeleton className="h-6 w-2/3" />
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-6 w-4/5" />
+                <Skeleton className="h-6 w-2/3 bg-white/80" />
+                <Skeleton className="h-16 w-full bg-white/80" />
+                <Skeleton className="h-6 w-4/5 bg-white/80" />
               </div>
             ) : hasCompletedData ? (
               <div className="space-y-4">
-                <div className="rounded-base border-2 border-border bg-secondary-background p-4 space-y-2">
+                <div className="rounded-base border-2 border-border bg-white p-4 space-y-2 shadow-sm">
                   <span className="font-heading text-sm block">Synthesized Findings</span>
                   <p className="text-xs text-foreground/80 leading-relaxed">
                     Key findings, methodology comparisons, and concept correlations are ready for review.
                   </p>
                 </div>
 
-                <Button nativeButton={false} variant="neutral" size="sm" render={<Link to="/research" />} className="w-full gap-2">
+                <Button
+                  nativeButton={false}
+                  variant="neutral"
+                  size="sm"
+                  render={<Link to="/research" />}
+                  className="w-full gap-2 bg-emerald-200 hover:bg-emerald-300 text-foreground border-2 border-border shadow-shadow"
+                >
                   <BrainCircuit className="size-4" />
                   View Research Intelligence
                   <ArrowRight className="size-3.5 ml-auto" />
                 </Button>
               </div>
             ) : (
-              <Empty className="py-8">
+              <Empty className="py-8 bg-white/70 border-2 border-dashed border-border">
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">
+                  <EmptyMedia variant="icon" className="bg-emerald-100">
                     <BrainCircuit className="size-5" />
                   </EmptyMedia>
                   <EmptyTitle>No insights synthesized</EmptyTitle>
@@ -244,8 +271,8 @@ export function Dashboard() {
         </Card>
       </div>
 
-      {/* Recent Activity Card */}
-      <Card className="bg-yellow-100">
+      {/* Recent Activity Card: Soft Warm Tint */}
+      <Card className="bg-orange-50/80 border-2 border-border shadow-shadow">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="size-4" />
@@ -256,7 +283,7 @@ export function Dashboard() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-44 w-full rounded-base border-2 border-border p-3">
+          <ScrollArea className="h-44 w-full rounded-base border-2 border-border bg-white p-3 shadow-sm">
             {activity.length === 0 ? (
               <p className="text-xs text-muted-foreground">No recent activity recorded.</p>
             ) : (
@@ -267,7 +294,7 @@ export function Dashboard() {
                     className="flex items-start justify-between gap-4 border-b border-border/40 pb-2 last:border-b-0 last:pb-0 text-xs"
                   >
                     <span className="font-base text-foreground leading-snug">{item.text}</span>
-                    <time className="shrink-0 text-[11px] text-muted-foreground">
+                    <time className="shrink-0 text-[11px] text-muted-foreground font-medium">
                       {new Date(item.timestamp).toLocaleTimeString([], {
                         hour: '2-digit',
                         minute: '2-digit',

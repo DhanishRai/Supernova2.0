@@ -36,10 +36,10 @@ export function Assistant() {
       </div>
 
       {!hasCompleted ? (
-        <Empty className="py-16">
+        <Empty className="py-16 bg-white/70 border-2 border-dashed border-border">
           <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <MessageSquareText className="size-6" />
+            <EmptyMedia variant="icon" className="bg-sky-100">
+              <MessageSquareText className="size-6 text-foreground" />
             </EmptyMedia>
             <EmptyTitle>No documents available for inquiry</EmptyTitle>
             <EmptyDescription>
@@ -54,7 +54,7 @@ export function Assistant() {
           </EmptyContent>
         </Empty>
       ) : (
-        <Card>
+        <Card className="bg-sky-50/80 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Bot className="size-4" />
@@ -65,7 +65,7 @@ export function Assistant() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="rounded-base border-2 border-border bg-secondary-background p-6 text-center space-y-2">
+            <div className="rounded-base border-2 border-border bg-white p-6 text-center space-y-2 shadow-sm">
               <MessageSquareText className="size-10 mx-auto text-foreground/70" />
               <h3 className="font-heading text-base">Conversational Q&A (Phase 4)</h3>
               <p className="text-xs max-w-md mx-auto text-muted-foreground">

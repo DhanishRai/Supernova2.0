@@ -18,36 +18,36 @@ function StatusBadge({ status }) {
   switch (status) {
     case 'completed':
       return (
-        <Badge className="bg-main text-main-foreground border-2 border-border font-medium">
-          <CheckCircle2 className="size-3 mr-1" />
+        <Badge className="bg-emerald-100 text-emerald-950 border-2 border-border font-medium">
+          <CheckCircle2 className="size-3 mr-1 text-emerald-700" />
           Completed
         </Badge>
       )
     case 'processing':
       return (
-        <Badge variant="neutral" className="border-2 border-border font-medium">
-          <Loader2 className="size-3 mr-1 animate-spin" />
+        <Badge className="bg-sky-100 text-sky-950 border-2 border-border font-medium">
+          <Loader2 className="size-3 mr-1 animate-spin text-sky-700" />
           Processing
         </Badge>
       )
     case 'queued':
       return (
-        <Badge variant="neutral" className="border-2 border-border font-medium">
-          <Clock className="size-3 mr-1" />
+        <Badge className="bg-amber-100 text-amber-950 border-2 border-border font-medium">
+          <Clock className="size-3 mr-1 text-amber-700" />
           Queued
         </Badge>
       )
     case 'uploading':
       return (
-        <Badge variant="neutral" className="border-2 border-border font-medium">
-          <Loader2 className="size-3 mr-1 animate-spin" />
+        <Badge className="bg-sky-100 text-sky-950 border-2 border-border font-medium">
+          <Loader2 className="size-3 mr-1 animate-spin text-sky-700" />
           Uploading
         </Badge>
       )
     case 'failed':
       return (
-        <Badge className="bg-black text-white border-2 border-border font-medium">
-          <AlertTriangle className="size-3 mr-1" />
+        <Badge className="bg-rose-100 text-rose-950 border-2 border-border font-medium">
+          <AlertTriangle className="size-3 mr-1 text-rose-700" />
           Failed
         </Badge>
       )
