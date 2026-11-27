@@ -285,8 +285,8 @@ class GeminiService:
             response_schema: Pydantic BaseModel subclass defining the expected output structure.
             system_prompt: Optional system instructions defining the agent role and rules.
             model: Optional per-call model override; defaults to configured GEMINI_MODEL.
-            temperature: Sampling temperature passed in generation config.
-            max_output_tokens: Optional upper bound on generated tokens.
+            temperature: Accepted for compatibility; custom generation settings are omitted.
+            max_output_tokens: Accepted for compatibility; custom generation settings are omitted.
 
         Returns:
             An instance of `response_schema` populated and validated from Gemini's JSON output.
@@ -297,19 +297,12 @@ class GeminiService:
             raise TypeError("response_schema must be a Pydantic BaseModel subclass.")
 
         target_model = self._resolve_model(model) if model is not None else self.model
-        generation_config: dict[str, Any] = {}
-        if temperature is not None:
-            generation_config["temperature"] = temperature
-        if max_output_tokens is not None:
-            generation_config["max_output_tokens"] = max_output_tokens
         request: dict[str, Any] = {
             "model": target_model,
             "input": content,
             "response_format": response_schema.model_json_schema(),
             "timeout": self.timeout_seconds,
         }
-        if generation_config:
-            request["generation_config"] = generation_config
         if system_prompt is not None and system_prompt.strip():
             request["system_instruction"] = system_prompt.strip()
 

@@ -234,8 +234,7 @@ class TestGeminiServiceStructuredGeneration:
         assert call_kwargs["input"] == chunk_content
         assert call_kwargs["system_instruction"] == system_prompt
         assert call_kwargs["response_format"] == ExtractedKnowledge.model_json_schema()
-        assert call_kwargs["generation_config"]["temperature"] == 0.2
-        assert call_kwargs["generation_config"]["max_output_tokens"] == 1200
+        assert "generation_config" not in call_kwargs
         assert call_kwargs["timeout"] == 30.0
 
     def test_optional_generation_settings_are_omitted_when_unset(self) -> None:
