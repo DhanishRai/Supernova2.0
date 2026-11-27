@@ -374,7 +374,7 @@ def _get_service(request: Request) -> KnowledgeRAGService:
 
 
 @router.post("/store", response_model=StoreKnowledgeResponse)
-def store_knowledge(
+async def store_knowledge(
     payload: StoreKnowledgeRequest,
     request: Request,
 ) -> StoreKnowledgeResponse:
@@ -383,7 +383,7 @@ def store_knowledge(
 
 
 @router.post("/query", response_model=KnowledgeQueryResponse)
-def query_knowledge(
+async def query_knowledge(
     payload: KnowledgeQueryRequest,
     request: Request,
 ) -> KnowledgeQueryResponse:
@@ -392,7 +392,7 @@ def query_knowledge(
 
 
 @router.get("/graph/{document_set_id}", response_model=ReactFlowGraphResponse)
-def get_knowledge_graph(
+async def get_knowledge_graph(
     document_set_id: str,
     request: Request,
 ) -> ReactFlowGraphResponse:
@@ -401,7 +401,7 @@ def get_knowledge_graph(
 
 
 @router.get("/documents/{document_id}", response_model=DocumentDetailsResponse)
-def get_document_details(
+async def get_document_details(
     document_id: str,
     request: Request,
 ) -> DocumentDetailsResponse:
@@ -410,7 +410,7 @@ def get_document_details(
 
 
 @router.post("/retrieve", response_model=KnowledgeRetrieveResponse)
-def retrieve_knowledge(
+async def retrieve_knowledge(
     payload: KnowledgeRetrieveRequest,
     request: Request,
 ) -> KnowledgeRetrieveResponse:
@@ -419,7 +419,7 @@ def retrieve_knowledge(
 
 
 @router.post("/graph/update", response_model=GraphUpdateResponse)
-def update_knowledge_graph(
+async def update_knowledge_graph(
     payload: GraphUpdateRequest,
     request: Request,
 ) -> GraphUpdateResponse:

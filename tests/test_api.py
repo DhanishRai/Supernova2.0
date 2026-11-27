@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+from typing import Any
 
+import httpx
 import mongomock
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 from api.routes import KnowledgeRAGService, build_service_from_env, register_routes
 from knowledge.evidence.evidence_store import EvidenceStore
@@ -17,7 +19,30 @@ from rag.citation_builder import GroundedAnswerGenerator
 from rag.embeddings import MockEmbedder
 
 
-def _create_coordinated_test_client(tmp_path: Path) -> TestClient:
+class _SyncASGIClient:
+    """Thin synchronous wrapper over httpx.ASGITransport (avoids Starlette 0.37 / Python 3.13 portal hang)."""
+
+    def __init__(self, app: FastAPI) -> None:
+        self._app = app
+
+    def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        async def _call() -> httpx.Response:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=self._app),
+                base_url="http://testserver",
+            ) as client:
+                return await client.request(method, url, **kwargs)
+
+        return asyncio.run(_call())
+
+    def get(self, url: str, **kwargs: Any) -> httpx.Response:
+        return self.request("GET", url, **kwargs)
+
+    def post(self, url: str, **kwargs: Any) -> httpx.Response:
+        return self.request("POST", url, **kwargs)
+
+
+def _create_coordinated_test_client(tmp_path: Path) -> _SyncASGIClient:
     host_app = FastAPI(title="Host Application")
     embedder = MockEmbedder(dimension=768)
     service = KnowledgeRAGService(
@@ -29,7 +54,7 @@ def _create_coordinated_test_client(tmp_path: Path) -> TestClient:
         answer_generator=GroundedAnswerGenerator(mock_mode=True),
     )
     register_routes(host_app, service=service)
-    return TestClient(host_app)
+    return _SyncASGIClient(host_app)
 
 
 def test_all_six_knowledge_endpoints(tmp_path: Path):
@@ -176,4 +201,3 @@ def test_mock_mode_builds_without_credentials(monkeypatch, tmp_path: Path):
     monkeypatch.setenv("GRAPH_STORAGE_DIR", str(tmp_path / "gr"))
     svc = build_service_from_env()
     assert isinstance(svc.embedder, MockEmbedder)
-
