@@ -7,7 +7,7 @@ from typing import Annotated, Any, Optional, TypedDict
 
 from pydantic import BaseModel, Field, field_validator
 
-from member2_ai.agents.schemas import (
+from agents.schemas import (
     DocumentChunk,
     ExtractedKnowledge,
     GapAnalysis,

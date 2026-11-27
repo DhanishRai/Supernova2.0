@@ -100,7 +100,53 @@ flowchart TD
 
 ## 3. Directory Layout
 
-```
+`
+rapid-knowledge/
+│
+├── frontend/
+│   ├── src/
+│   ├── components/
+│   └── pages/
+│
+├── backend/
+│   ├── api/
+│   ├── orchestrator/
+│   └── services/
+│
+├── document_processing/
+│   ├── pdf_extractor.py
+│   ├── ocr.py
+│   ├── chunking.py
+│   └── metadata.py
+│
+├── agents/
+│   ├── extraction_agent.py
+│   ├── synthesis_agent.py
+│   ├── knowledge_graph_agent.py
+│   ├── gap_analysis_agent.py
+│   ├── learning_agent.py
+│   └── decision_agent.py
+│
+├── knowledge/
+│   ├── okf/
+│   ├── qdrant/
+│   ├── graph/
+│   └── evidence/
+│
+├── rag/
+│   ├── retrieval.py
+│   ├── embeddings.py
+│   └── context_builder.py
+│
+├── evaluation/
+│   ├── understanding.py
+│   ├── decision_quality.py
+│   └── cognitive_load.py
+│
+├── tests/
+├── requirements.txt
+└── README.md
+``
 .
 ├── backend/                        # Member 1 & Central Backend Engine
 │   ├── api/                        # Unified modular API route handlers

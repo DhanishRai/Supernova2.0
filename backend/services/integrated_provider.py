@@ -7,8 +7,8 @@ from typing import Sequence
 
 from backend.database import DatabaseManager, db_manager
 from backend.services.document_service import DocumentService
-from member2_ai.agents.schemas import DocumentChunk as AgentDocumentChunk, ExtractedKnowledge
-from member2_ai.api.dependencies import DocumentSetNotFoundError
+from agents.schemas import DocumentChunk as AgentDocumentChunk, ExtractedKnowledge
+from backend.api.agent_dependencies import DocumentSetNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +25,9 @@ class IntegratedDocumentProvider:
         """Fetch chunks for specified document_ids (or all documents in set) and map to AgentDocumentChunk."""
         target_ids = list(document_ids)
         if not target_ids:
-            all_docs = self._doc_service.list_documents(limit=50)
-            target_ids = [d.document_id for d in all_docs]
+            all_docs = self._doc_service.list_documents(limit=10)
+            # Focus on the active research pair (top 2 papers) to prevent Gemini rate limit exhaustion
+            target_ids = [d.document_id for d in all_docs[:2]]
 
         if not target_ids:
             raise DocumentSetNotFoundError(f"No documents found for set '{document_set_id}'")
@@ -34,7 +35,9 @@ class IntegratedDocumentProvider:
         agent_chunks: list[AgentDocumentChunk] = []
         for doc_id in target_ids:
             chunks = self._doc_service.get_chunks(doc_id)
-            for c in chunks:
+            # Take 3-4 representative chunks per paper (abstract, methods, findings, conclusion)
+            selected_chunks = chunks[:4] if len(chunks) > 4 else chunks
+            for c in selected_chunks:
                 agent_chunks.append(
                     AgentDocumentChunk(
                         document_id=c.document_id,
@@ -45,9 +48,9 @@ class IntegratedDocumentProvider:
                 )
 
         if not agent_chunks:
-            # Check if knowledge_storage evidence store has them
+            # Check if knowledge evidence store has them
             try:
-                from knowledge_storage.knowledge.evidence.evidence_store import EvidenceStore
+                from knowledge.evidence.evidence_store import EvidenceStore
                 store = EvidenceStore()
                 records = store.get_for_document_set(document_set_id)
                 for r in records:
@@ -71,14 +74,20 @@ class IntegratedDocumentProvider:
         """Retrieve stored extracted knowledge for the document set."""
         # Query MongoDB knowledge bundle repository if available
         try:
-            from knowledge_storage.knowledge.mongo.repositories import (
+            from knowledge.mongo.repositories import (
                 KnowledgeBundleRepository,
                 get_mongo_database,
             )
-            db = get_mongo_database(mock_mode=True)
+            from knowledge.mongo.models import KnowledgeBundleRecord
+            db = get_mongo_database(mock_mode=False)
             repo = KnowledgeBundleRepository(db)
-            bundle_rec = repo.get_by_id(document_set_id)
-            if bundle_rec and bundle_rec.bundle_data:
+            bundle_rec = repo.get_by_document_set(document_set_id)
+            if not bundle_rec:
+                # Fallback to the latest saved bundle across the live database
+                latest_doc = repo._col.find_one(sort=[("_id", -1)])
+                if latest_doc:
+                    bundle_rec = KnowledgeBundleRecord.model_validate(latest_doc)
+            if bundle_rec and getattr(bundle_rec, "bundle_data", None):
                 extractions = bundle_rec.bundle_data.get("extractions", [])
                 result: list[ExtractedKnowledge] = []
                 for ext in extractions:
@@ -92,7 +101,7 @@ class IntegratedDocumentProvider:
         # Fallback: synthesize ExtractedKnowledge from Member 1 document chunks
         if self._doc_service:
             try:
-                from member2_ai.agents.schemas import Finding, SourceReference
+                from agents.schemas import Concept, Finding, SourceReference
                 target_ids = list(document_ids or [])
                 if not target_ids:
                     all_docs = self._doc_service.list_documents(limit=50)
@@ -103,6 +112,15 @@ class IntegratedDocumentProvider:
                     doc_rec = self._doc_service.get_document(doc_id)
                     chunks = self._doc_service.get_chunks(doc_id)
                     if chunks:
+                        concepts = [
+                            Concept(
+                                concept_id=f"c_{c.chunk_id}",
+                                name=c.text.split("\n")[0][:60].strip() or "Architectural Concept",
+                                description=c.text[:200].strip(),
+                                source_chunk_ids=[c.chunk_id],
+                            )
+                            for c in chunks[:4]
+                        ]
                         findings = [
                             Finding(
                                 finding_id=f"f_{c.chunk_id}",
@@ -126,6 +144,7 @@ class IntegratedDocumentProvider:
                             ExtractedKnowledge(
                                 document_id=doc_id,
                                 research_problem=doc_rec.file_name if doc_rec else "Research Investigation",
+                                concepts=concepts,
                                 findings=findings,
                             )
                         )

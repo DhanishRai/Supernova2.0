@@ -71,9 +71,32 @@ export async function getInsights(documentSetId = 'default-set') {
   return response.data
 }
 
+/**
+ * Empirical decision support analysis
+ * @param {object} decisionRequest
+ * @returns {Promise<object>}
+ */
+export async function analyzeDecision(decisionRequest) {
+  if (USE_MOCK) {
+    await delay(500)
+    return {
+      decision_question: decisionRequest.research_question,
+      options: decisionRequest.candidate_approaches?.map((a) => ({ name: a, trade_offs: 'Empirically evaluated.' })) || [],
+      recommendation: decisionRequest.candidate_approaches?.[0] || 'Selected Option',
+      evidence: ['Empirical benchmarks indicate performance advantages.'],
+      confidence: 0.9,
+      uncertainty: 'Subject to runtime hardware constraints.',
+    }
+  }
+
+  const response = await api.post('/api/decision/analyze', decisionRequest)
+  return response.data
+}
+
 export default {
   getGraph,
   queryKnowledge,
   getInsights,
+  analyzeDecision,
 }
 

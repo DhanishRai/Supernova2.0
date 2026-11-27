@@ -93,10 +93,19 @@ class GeminiEmbedder:
         last_exc: Optional[Exception] = None
         for attempt in range(1, self._max_retries + 1):
             try:
-                response = self._client.models.embed_content(  # type: ignore[attr-defined]
-                    model=self._model,
-                    contents=texts,
-                )
+                try:
+                    embed_kwargs: dict[str, object] = {
+                        "model": self._model,
+                        "contents": texts,
+                    }
+                    if self._dimension:
+                        embed_kwargs["config"] = {"output_dimensionality": self._dimension}
+                    response = self._client.models.embed_content(**embed_kwargs)  # type: ignore[attr-defined]
+                except TypeError:
+                    response = self._client.models.embed_content(  # type: ignore[attr-defined]
+                        model=self._model,
+                        contents=texts,
+                    )
                 vectors = [list(emb.values) for emb in response.embeddings]
                 if len(vectors) != len(texts):
                     raise EmbeddingError(

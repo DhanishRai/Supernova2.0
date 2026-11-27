@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
-from member2_ai.agents.learning_agent import LearningPath, Quiz
-from member2_ai.api.agent_routes import (
+from agents.learning_agent import LearningPath, Quiz
+from backend.api.agent_routes import (
     get_learning_path_query,
     get_learning_quiz_query,
     learning_path,
     learning_quiz,
 )
-from member2_ai.api.dependencies import AgentRuntime, DocumentProvider, get_agent_runtime, get_document_provider
-from member2_ai.api.schemas import LearningPathRequest, QuizRequest
+from backend.api.agent_dependencies import AgentRuntime, DocumentProvider, get_agent_runtime, get_document_provider
+from backend.api.agent_schemas import LearningPathRequest, QuizRequest
 
 router = APIRouter(prefix="/api/learning", tags=["learning"])
 

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react'
-import { uploadDocument, getDocumentStatus, resetMockDocument } from '@/services/documentService'
+import { uploadDocument, getDocumentStatus, processDocuments, listDocuments, resetMockDocument } from '@/services/documentService'
 import { errorMessage } from '@/services/api'
 import { toast } from '@/components/ui/toast'
 
@@ -21,6 +21,42 @@ export function WorkspaceProvider({ children }) {
   useEffect(() => {
     documentsRef.current = documents
   }, [documents])
+
+  // Load existing ingested documents from MongoDB on initial mount
+  useEffect(() => {
+    let isCancelled = false
+    async function loadInitialDocuments() {
+      try {
+        const res = await listDocuments(50)
+        if (isCancelled || !res?.documents || res.documents.length === 0) return
+        const mapped = res.documents.map((d) => ({
+          localId: `doc-${d.document_id}`,
+          document_id: d.document_id,
+          filename: d.file_name,
+          size: d.file_size_bytes || 0,
+          uploadProgress: 100,
+          status: d.status,
+          progress: d.progress ?? (d.status === 'completed' ? 100 : 20),
+          stage:
+            d.status === 'completed'
+              ? 'Completed'
+              : d.status === 'processing'
+              ? 'Processing document...'
+              : 'Queued for processing',
+          page_count: d.page_count,
+          chunk_count: d.chunk_count,
+          error: d.error_message || null,
+        }))
+        setDocuments(mapped)
+      } catch (err) {
+        console.warn('Initial document fetch notice:', err?.message || err)
+      }
+    }
+    loadInitialDocuments()
+    return () => {
+      isCancelled = true
+    }
+  }, [])
 
   const logActivity = useCallback((text) => {
     setActivity((prev) => [
@@ -49,16 +85,32 @@ export function WorkspaceProvider({ children }) {
           })
         })
 
+        const docId = result.document_id
         updateDocument(localId, {
-          document_id: result.document_id,
+          document_id: docId,
           uploadProgress: 100,
           status: 'queued',
-          progress: 5,
+          progress: 10,
           stage: 'Queued for processing',
           error: null,
         })
 
         logActivity(`Uploaded "${file.name}" successfully`)
+
+        // Immediately trigger background processing on the backend
+        if (docId) {
+          try {
+            await processDocuments([docId])
+            updateDocument(localId, {
+              status: 'processing',
+              progress: 25,
+              stage: 'Extracting text and structure...',
+            })
+            logActivity(`Processing started for "${file.name}"`)
+          } catch (procErr) {
+            console.warn('Processing trigger notice:', procErr?.response?.data || procErr)
+          }
+        }
       } catch (err) {
         const errorText = errorMessage(err, 'Failed to upload document')
         updateDocument(localId, {
@@ -137,7 +189,7 @@ export function WorkspaceProvider({ children }) {
   )
 
   const retryDocument = useCallback(
-    (localId) => {
+    async (localId) => {
       const doc = documentsRef.current.find((d) => d.localId === localId)
       if (!doc) return
 
@@ -154,20 +206,25 @@ export function WorkspaceProvider({ children }) {
         })
         handleUpload(doc.file, localId)
       } else if (doc.document_id) {
-        // Reset processing state
+        // Reset processing state and re-trigger processing
         resetMockDocument(doc.document_id, doc.filename)
         updateDocument(localId, {
-          status: 'queued',
-          progress: 5,
-          stage: 'Queued for processing',
+          status: 'processing',
+          progress: 15,
+          stage: 'Retrying processing...',
           error: null,
         })
+        try {
+          await processDocuments([doc.document_id])
+        } catch (err) {
+          console.warn('Retry processDocuments failed:', err)
+        }
       }
     },
     [handleUpload, updateDocument, logActivity],
   )
 
-  // Polling loop for active (queued or processing) documents every 1.5 seconds
+  // Polling loop for active (queued, processing, or uploaded) documents every 1.5 seconds
   useEffect(() => {
     let isCancelled = false
 
@@ -175,7 +232,7 @@ export function WorkspaceProvider({ children }) {
       const activeDocs = documentsRef.current.filter(
         (doc) =>
           doc.document_id &&
-          (doc.status === 'queued' || doc.status === 'processing'),
+          (doc.status === 'queued' || doc.status === 'processing' || doc.status === 'uploaded'),
       )
 
       if (activeDocs.length === 0) return
@@ -184,6 +241,21 @@ export function WorkspaceProvider({ children }) {
         if (isCancelled) break
 
         try {
+          // If document was left in 'uploaded' state on backend, ensure background processing is triggered
+          if (doc.status === 'uploaded' && !doc._processTriggered) {
+            doc._processTriggered = true
+            try {
+              await processDocuments([doc.document_id])
+              updateDocument(doc.localId, {
+                status: 'processing',
+                progress: Math.max(doc.progress, 20),
+                stage: 'Starting document analysis...',
+              })
+            } catch (pErr) {
+              // Might already be processing
+            }
+          }
+
           const statusRes = await getDocumentStatus(doc.document_id)
           if (isCancelled) break
 
@@ -204,7 +276,7 @@ export function WorkspaceProvider({ children }) {
           }
           // Status changed to failed
           else if (statusRes.status === 'failed' && doc.status !== 'failed') {
-            const errorMsg = statusRes.error || 'Document processing failed.'
+            const errorMsg = statusRes.error || statusRes.error_message || 'Document processing failed.'
             updateDocument(doc.localId, {
               status: 'failed',
               stage: statusRes.stage || 'Failed',
@@ -217,12 +289,15 @@ export function WorkspaceProvider({ children }) {
               type: 'error',
             })
           }
-          // Normal progress update
+          // Processing or queued progress update
           else {
+            const nextStatus = statusRes.status === 'uploaded' ? 'processing' : statusRes.status
+            const nextProgress = statusRes.progress ?? (nextStatus === 'processing' ? Math.max(doc.progress, 20) : doc.progress)
+            const nextStage = statusRes.stage || (nextStatus === 'processing' ? 'Extracting text and structure...' : doc.stage)
             updateDocument(doc.localId, {
-              status: statusRes.status,
-              progress: statusRes.progress ?? doc.progress,
-              stage: statusRes.stage ?? doc.stage,
+              status: nextStatus,
+              progress: nextProgress,
+              stage: nextStage,
             })
           }
         } catch (err) {

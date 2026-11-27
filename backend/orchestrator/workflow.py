@@ -10,15 +10,15 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy
 from pydantic import ValidationError
 
-from member2_ai.agents.extraction_agent import ExtractionAgent
-from member2_ai.agents.gap_analysis_agent import GapAnalysisAgent
-from member2_ai.agents.gemini_service import GeminiService
-from member2_ai.agents.knowledge_graph_agent import KnowledgeGraphAgent
-from member2_ai.agents.schemas import DocumentChunk
-from member2_ai.agents.synthesis_agent import SynthesisAgent
-from member2_ai.orchestrator.nodes import WorkflowNodes, is_transient_workflow_error
-from member2_ai.orchestrator.process_runner import run_isolated_worker
-from member2_ai.orchestrator.state import (
+from agents.extraction_agent import ExtractionAgent
+from agents.gap_analysis_agent import GapAnalysisAgent
+from agents.gemini_service import GeminiService
+from agents.knowledge_graph_agent import KnowledgeGraphAgent
+from agents.schemas import DocumentChunk
+from agents.synthesis_agent import SynthesisAgent
+from backend.orchestrator.nodes import WorkflowNodes, is_transient_workflow_error
+from backend.orchestrator.process_runner import run_isolated_worker
+from backend.orchestrator.state import (
     ProcessingStatus,
     ResearchWorkflowState,
     WorkflowError,

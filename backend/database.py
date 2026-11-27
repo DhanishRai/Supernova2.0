@@ -21,25 +21,66 @@ class DatabaseManager:
     def __init__(self, settings: Settings | None = None) -> None:
         self._settings = settings or get_settings()
         self._client: MongoClient[dict[str, Any]] | None = None
+        self._is_mock: bool = False
+        self._connection_error: str | None = None
 
     @property
     def is_initialized(self) -> bool:
         """Return whether the MongoDB client has been instantiated."""
         return self._client is not None
 
+    @property
+    def is_mock(self) -> bool:
+        """Return whether fallback in-memory storage is active."""
+        return self._is_mock
+
     def connect(self) -> None:
         """Initialize the MongoDB client if not already connected."""
         if self._client is not None:
             return
-        self._client = MongoClient(
-            self._settings.mongodb_uri,
-            serverSelectionTimeoutMS=3000,
-            connectTimeoutMS=3000,
+
+        import os
+        use_memory = (
+            os.getenv("MONGODB_IN_MEMORY", "false").strip().lower() in {"1", "true", "yes"}
+            or os.getenv("MOCK_MODE", "false").strip().lower() in {"1", "true", "yes"}
         )
-        logger.info(
-            "MongoDB client initialized for database '%s'",
-            self._settings.mongodb_database,
-        )
+        if use_memory:
+            try:
+                import mongomock
+                self._client = mongomock.MongoClient()
+                self._is_mock = True
+                logger.info("MongoDB client initialized with in-memory mongomock.")
+                return
+            except ImportError:
+                pass
+
+        try:
+            client: MongoClient[dict[str, Any]] = MongoClient(
+                self._settings.mongodb_uri,
+                serverSelectionTimeoutMS=2500,
+                connectTimeoutMS=2500,
+            )
+            client.admin.command("ping")
+            self._client = client
+            self._is_mock = False
+            self._connection_error = None
+            logger.info(
+                "Live MongoDB client connected to '%s'",
+                self._settings.mongodb_database,
+            )
+        except Exception as exc:
+            self._connection_error = str(exc)
+            logger.warning(
+                "Live MongoDB connection failed (%s); falling back to in-memory mongomock.",
+                exc,
+            )
+            try:
+                import mongomock
+                self._client = mongomock.MongoClient()
+                self._is_mock = True
+            except ImportError:
+                self._client = client
+                self._is_mock = False
 
     def close(self) -> None:
         """Close the MongoDB client connection if open."""
@@ -72,13 +113,24 @@ class DatabaseManager:
 
     def check_health(self) -> dict[str, Any]:
         """Ping MongoDB and return connectivity status details."""
+        if self._client is None:
+            self.connect()
+
+        if self._is_mock:
+            return {
+                "connected": False,
+                "fallback": True,
+                "database": self._settings.mongodb_database,
+                "status": "in_memory_fallback",
+                "error": self._connection_error,
+            }
+
         try:
-            if self._client is None:
-                self.connect()
             assert self._client is not None
             self._client.admin.command("ping")
             return {
                 "connected": True,
+                "fallback": False,
                 "database": self._settings.mongodb_database,
                 "status": "up",
                 "error": None,
@@ -87,6 +139,7 @@ class DatabaseManager:
             logger.warning("MongoDB health check failed: %s", exc)
             return {
                 "connected": False,
+                "fallback": self._is_mock,
                 "database": self._settings.mongodb_database,
                 "status": "down",
                 "error": str(exc),

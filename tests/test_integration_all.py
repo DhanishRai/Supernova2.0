@@ -28,14 +28,14 @@ from backend.services.processing_service import ProcessingService
 from evaluation.cognitive_load import CognitiveLoadEvaluator, CognitiveLoadReductionMetrics
 from evaluation.decision_quality import DecisionQualityEvaluator, DecisionQualityReport
 from evaluation.understanding import UnderstandingEvaluator, UnderstandingScore
-from knowledge_storage.api.routes import KnowledgeRAGService
-from knowledge_storage.knowledge.evidence.evidence_store import EvidenceStore
-from knowledge_storage.knowledge.graph.graph_store import GraphStore
-from knowledge_storage.knowledge.mongo.repositories import GraphSnapshotRepository
-from knowledge_storage.knowledge.qdrant.client import get_qdrant_client
-from knowledge_storage.knowledge.qdrant.vector_store import QdrantVectorStore
-from member2_ai.agents.decision_agent import DecisionReport, Recommendation
-from member2_ai.agents.learning_agent import (
+from backend.api.knowledge_routes import KnowledgeRAGService
+from knowledge.evidence.evidence_store import EvidenceStore
+from knowledge.graph.graph_store import GraphStore
+from knowledge.mongo.repositories import GraphSnapshotRepository
+from knowledge.qdrant.client import get_qdrant_client
+from knowledge.qdrant.vector_store import QdrantVectorStore
+from agents.decision_agent import DecisionReport, Recommendation
+from agents.learning_agent import (
     LearningPath,
     LearningStep,
     Quiz,
@@ -43,15 +43,15 @@ from member2_ai.agents.learning_agent import (
     QuizOption,
     QuizQuestion,
 )
-from member2_ai.agents.schemas import (
+from agents.schemas import (
     DocumentChunk as AgentDocumentChunk,
     ExtractedKnowledge,
     Finding,
     Methodology,
     SourceReference,
 )
-from member2_ai.api.dependencies import AgentRuntime
-from member2_ai.orchestrator.state import ProcessingStatus, WorkflowResult
+from backend.api.agent_dependencies import AgentRuntime
+from backend.orchestrator.state import ProcessingStatus, WorkflowResult
 from rag.citation_builder import GroundedAnswerGenerator
 from rag.embeddings import MockEmbedder
 from backend.api.document_routes import get_app_settings, get_database_manager
@@ -68,7 +68,7 @@ def _make_sample_pdf(title: str, text: str) -> bytes:
 
 class MockWorkflow:
     def run(self, chunks):
-        from member2_ai.agents.schemas import (
+        from agents.schemas import (
             CommonTopic,
             ExtractedKnowledge,
             Finding,
@@ -366,7 +366,7 @@ def test_03_document_processing_and_chunk_retrieval(test_environment):
     assert first_chunk["page_start"] == 1
 
 
-def test_04_knowledge_storage_and_grounded_rag(test_environment):
+def test_04_knowledge_and_grounded_rag(test_environment):
     client: TestClient = test_environment["client"]
 
     doc_set_id = "test_set_rag"

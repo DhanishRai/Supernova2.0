@@ -200,7 +200,7 @@ class GroundedAnswerGenerator:
         mock_mode: Optional[bool] = None,
     ) -> None:
         self._api_key = (api_key or os.getenv("GEMINI_API_KEY", "")).strip()
-        self._model = model or os.getenv("GEMINI_GENERATION_MODEL", "gemini-2.5-flash")
+        self._model = model or os.getenv("GEMINI_GENERATION_MODEL") or os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         self._mock_mode = (
             mock_mode
             if mock_mode is not None

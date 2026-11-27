@@ -7,12 +7,12 @@ from typing import Any, Callable, Optional
 
 from pydantic import ValidationError
 
-from member2_ai.agents.extraction_agent import ExtractionAgent
-from member2_ai.agents.gap_analysis_agent import GapAnalysisAgent
-from member2_ai.agents.knowledge_graph_agent import KnowledgeGraphAgent
-from member2_ai.agents.schemas import DocumentChunk, ExtractedKnowledge
-from member2_ai.agents.synthesis_agent import SynthesisAgent
-from member2_ai.orchestrator.state import (
+from agents.extraction_agent import ExtractionAgent
+from agents.gap_analysis_agent import GapAnalysisAgent
+from agents.knowledge_graph_agent import KnowledgeGraphAgent
+from agents.schemas import DocumentChunk, ExtractedKnowledge
+from agents.synthesis_agent import SynthesisAgent
+from backend.orchestrator.state import (
     ProcessingStatus,
     ResearchWorkflowState,
     WorkflowError,
@@ -392,7 +392,7 @@ class WorkflowNodes:
 
 def is_transient_workflow_error(exc: Exception) -> bool:
     """Return True for transient network/rate-limit/timeout exceptions."""
-    from member2_ai.agents.gemini_service import GeminiRateLimitError, GeminiTimeoutError
+    from agents.gemini_service import GeminiRateLimitError, GeminiTimeoutError
 
     return isinstance(
         exc,

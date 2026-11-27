@@ -1,0 +1,269 @@
+{
+  "schema_version": "1.0.0",
+  "document_set_id": "set_multi",
+  "created_at": "2026-11-27T21:10:51.644539Z",
+  "documents": [
+    {
+      "document_id": "doc_1",
+      "document_set_id": "set_multi",
+      "file_name": "paper_one.pdf",
+      "title": "Paper One on Grounded RAG",
+      "authors": [
+        "A. Author"
+      ],
+      "year": 2025,
+      "total_pages": 8,
+      "chunks": [
+        {
+          "document_id": "doc_1",
+          "document_set_id": "set_multi",
+          "chunk_id": "doc1_c1",
+          "text": "Vector-only retrieval lacks explicit relational reasoning.",
+          "page_number": 1,
+          "file_name": "paper_one.pdf",
+          "section": "Introduction",
+          "metadata": {}
+        }
+      ],
+      "metadata": {}
+    },
+    {
+      "document_id": "doc_2",
+      "document_set_id": "set_multi",
+      "file_name": "paper_two.pdf",
+      "title": "Paper Two on Knowledge Graphs",
+      "authors": [
+        "B. Author"
+      ],
+      "year": 2026,
+      "total_pages": 10,
+      "chunks": [
+        {
+          "document_id": "doc_2",
+          "document_set_id": "set_multi",
+          "chunk_id": "doc2_c1",
+          "text": "Structured knowledge graphs enable multi-hop evidence synthesis.",
+          "page_number": 3,
+          "file_name": "paper_two.pdf",
+          "section": "Methods",
+          "metadata": {}
+        }
+      ],
+      "metadata": {}
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept_a8ee2f17152d15ae",
+      "document_id": "doc_1",
+      "name": "Vector Retrieval",
+      "description": "Dense similarity search over document chunks.",
+      "confidence": 1.0,
+      "evidence_references": [
+        {
+          "evidence_id": "ev_0dec440da18eaae4",
+          "document_id": "doc_1",
+          "chunk_id": "doc1_c1",
+          "page_number": 1,
+          "original_passage": "Vector-only retrieval lacks explicit relational reasoning.",
+          "file_name": "paper_one.pdf",
+          "section": "Introduction",
+          "char_start": null,
+          "char_end": null
+        }
+      ],
+      "attributes": {},
+      "entity_type": "concept"
+    }
+  ],
+  "research_problems": [
+    {
+      "id": "problem_676cfb578a6a29cc",
+      "document_id": "doc_1",
+      "name": "Relational Reasoning Deficit",
+      "description": "Flat chunks miss multi-hop structure.",
+      "confidence": 1.0,
+      "evidence_references": [
+        {
+          "evidence_id": "ev_0dec440da18eaae4",
+          "document_id": "doc_1",
+          "chunk_id": "doc1_c1",
+          "page_number": 1,
+          "original_passage": "Vector-only retrieval lacks explicit relational reasoning.",
+          "file_name": "paper_one.pdf",
+          "section": "Introduction",
+          "char_start": null,
+          "char_end": null
+        }
+      ],
+      "attributes": {},
+      "entity_type": "research_problem"
+    }
+  ],
+  "objectives": [
+    {
+      "id": "objective_9a82899decb9a900",
+      "document_id": "doc_2",
+      "name": "Multi-hop Synthesis",
+      "description": "Connect evidence across papers.",
+      "confidence": 1.0,
+      "evidence_references": [
+        {
+          "evidence_id": "ev_f693fb86b1ee1212",
+          "document_id": "doc_2",
+          "chunk_id": "doc2_c1",
+          "page_number": 3,
+          "original_passage": "Structured knowledge graphs enable multi-hop evidence synthesis.",
+          "file_name": "paper_two.pdf",
+          "section": "Methods",
+          "char_start": null,
+          "char_end": null
+        }
+      ],
+      "attributes": {},
+      "entity_type": "objective"
+    }
+  ],
+  "methodologies": [
+    {
+      "id": "method_eebd75320bad4a08",
+      "document_id": "doc_2",
+      "name": "Knowledge Graph Traversal",
+      "description": "Traverse typed entity relationships.",
+      "confidence": 1.0,
+      "evidence_references": [
+        {
+          "evidence_id": "ev_f693fb86b1ee1212",
+          "document_id": "doc_2",
+          "chunk_id": "doc2_c1",
+          "page_number": 3,
+          "original_passage": "Structured knowledge graphs enable multi-hop evidence synthesis.",
+          "file_name": "paper_two.pdf",
+          "section": "Methods",
+          "char_start": null,
+          "char_end": null
+        }
+      ],
+      "attributes": {},
+      "entity_type": "methodology"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_39baaa4861b25ba9",
+      "document_id": "doc_2",
+      "name": "Improved Provenance",
+      "description": "Graph links preserve source passages.",
+      "confidence": 1.0,
+      "evidence_references": [
+        {
+          "evidence_id": "ev_f693fb86b1ee1212",
+          "document_id": "doc_2",
+          "chunk_id": "doc2_c1",
+          "page_number": 3,
+          "original_passage": "Structured knowledge graphs enable multi-hop evidence synthesis.",
+          "file_name": "paper_two.pdf",
+          "section": "Methods",
+          "char_start": null,
+          "char_end": null
+        }
+      ],
+      "attributes": {},
+      "entity_type": "finding"
+    }
+  ],
+  "limitations": [
+    {
+      "id": "limitation_552820588d7e8e34",
+      "document_id": "doc_1",
+      "name": "No Explicit Graph Edges",
+      "description": "Vector stores do not model typed relationships.",
+      "confidence": 1.0,
+      "evidence_references": [
+        {
+          "evidence_id": "ev_0dec440da18eaae4",
+          "document_id": "doc_1",
+          "chunk_id": "doc1_c1",
+          "page_number": 1,
+          "original_passage": "Vector-only retrieval lacks explicit relational reasoning.",
+          "file_name": "paper_one.pdf",
+          "section": "Introduction",
+          "char_start": null,
+          "char_end": null
+        }
+      ],
+      "attributes": {},
+      "entity_type": "limitation"
+    }
+  ],
+  "research_gaps": [
+    {
+      "id": "gap_4daa8f347c02687e",
+      "document_id": "doc_2",
+      "name": "Cross-Paper Alignment",
+      "description": "Aligning entities across heterogeneous PDFs.",
+      "confidence": 1.0,
+      "evidence_references": [
+        {
+          "evidence_id": "ev_f693fb86b1ee1212",
+          "document_id": "doc_2",
+          "chunk_id": "doc2_c1",
+          "page_number": 3,
+          "original_passage": "Structured knowledge graphs enable multi-hop evidence synthesis.",
+          "file_name": "paper_two.pdf",
+          "section": "Methods",
+          "char_start": null,
+          "char_end": null
+        }
+      ],
+      "attributes": {},
+      "entity_type": "research_gap"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel_31dc208d67b11775",
+      "source_id": "concept_a8ee2f17152d15ae",
+      "target_id": "problem_676cfb578a6a29cc",
+      "relationship_type": "EXHIBITS",
+      "description": null,
+      "weight": 1.0,
+      "document_id": "doc_1",
+      "evidence_references": [
+        {
+          "evidence_id": "ev_0dec440da18eaae4",
+          "document_id": "doc_1",
+          "chunk_id": "doc1_c1",
+          "page_number": 1,
+          "original_passage": "Vector-only retrieval lacks explicit relational reasoning.",
+          "file_name": "paper_one.pdf",
+          "section": "Introduction",
+          "char_start": null,
+          "char_end": null
+        }
+      ]
+    },
+    {
+      "id": "rel_10e22cf15842b492",
+      "source_id": "method_eebd75320bad4a08",
+      "target_id": "objective_9a82899decb9a900",
+      "relationship_type": "ENABLES",
+      "description": null,
+      "weight": 1.0,
+      "document_id": "doc_2",
+      "evidence_references": [
+        {
+          "evidence_id": "ev_f693fb86b1ee1212",
+          "document_id": "doc_2",
+          "chunk_id": "doc2_c1",
+          "page_number": 3,
+          "original_passage": "Structured knowledge graphs enable multi-hop evidence synthesis.",
+          "file_name": "paper_two.pdf",
+          "section": "Methods",
+          "char_start": null,
+          "char_end": null
+        }
+      ]
+    }
+  ]
+}

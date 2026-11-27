@@ -12,6 +12,12 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from dotenv import load_dotenv
+if (ROOT_DIR / ".env").exists():
+    load_dotenv(ROOT_DIR / ".env")
+else:
+    load_dotenv()
+
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -69,7 +75,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         logger.warning("IntegratedDocumentProvider initialization deferred: %s", exc)
 
     try:
-        from knowledge_storage.api.routes import build_service_from_env
+        from backend.api.knowledge_routes import build_service_from_env
         _app.state.knowledge_service = build_service_from_env()
         logger.info("KnowledgeRAGService registered on app state")
     except Exception as exc:
@@ -100,6 +106,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     register_exception_handlers(application)
+
+    # Initialize cross-team adapters onto app state immediately for test & production compatibility
+    try:
+        from backend.services.integrated_provider import IntegratedDocumentProvider
+        application.state.member2_document_provider = IntegratedDocumentProvider()
+    except Exception as exc:
+        logger.warning("IntegratedDocumentProvider initialization deferred: %s", exc)
+
+    try:
+        from backend.api.knowledge_routes import build_service_from_env
+        application.state.knowledge_service = build_service_from_env()
+    except Exception as exc:
+        logger.warning("KnowledgeRAGService initialization deferred: %s", exc)
 
     # Include all modular API routers
     application.include_router(document_router)

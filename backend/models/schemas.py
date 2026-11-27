@@ -225,6 +225,7 @@ class DocumentStatusResponse(BaseModel):
     document_id: str
     status: ProcessingStatus
     progress: int | None = Field(default=None, ge=0, le=100)
+    stage: str | None = Field(default=None, description="Current processing stage description")
     error_message: str | None = None
     updated_at: datetime
 

@@ -232,10 +232,30 @@ def get_document_status(
             detail=f"Document '{document_id}' not found.",
         )
 
+    # Derive a human-readable stage from the status and progress
+    _status_val = str(record.status)
+    _progress = record.progress or 0
+    if _status_val == ProcessingStatus.COMPLETED.value:
+        _stage = "Processing completed"
+    elif _status_val == ProcessingStatus.FAILED.value:
+        _stage = "Processing failed"
+    elif _status_val == ProcessingStatus.PROCESSING.value:
+        if _progress < 20:
+            _stage = "Parsing PDF and extracting text"
+        elif _progress < 60:
+            _stage = "Detecting sections and cleaning text"
+        elif _progress < 85:
+            _stage = "Chunking document content"
+        else:
+            _stage = "Finalizing and saving results"
+    else:
+        _stage = "Queued for processing"
+
     return DocumentStatusResponse(
         document_id=record.document_id,
         status=ProcessingStatus(record.status),
         progress=record.progress,
+        stage=_stage,
         error_message=record.error_message,
         updated_at=record.updated_at,
     )

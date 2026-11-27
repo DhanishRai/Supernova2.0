@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
-from knowledge_storage.api.routes import KnowledgeRAGService, build_service_from_env
-from knowledge_storage.api.schemas import (
+from backend.api.knowledge_routes import KnowledgeRAGService, build_service_from_env
+from backend.api.knowledge_schemas import (
     KnowledgeQueryRequest,
     KnowledgeQueryResponse,
     ReactFlowGraphResponse,

@@ -1,0 +1,41 @@
+[
+  {
+    "document_id": "doc_sample_01",
+    "chunk_id": "chunk_sample_01_0001",
+    "document_title": "Sample Research Document",
+    "text": "This is sample text for chunk 1 representing extracted scientific knowledge.",
+    "page_start": 1,
+    "page_end": 1,
+    "section": "1. Introduction",
+    "source": {
+      "file_name": "sample.pdf",
+      "document_id": "doc_sample_01"
+    }
+  },
+  {
+    "document_id": "doc_sample_01",
+    "chunk_id": "chunk_sample_01_0002",
+    "document_title": "Sample Research Document",
+    "text": "This is sample text for chunk 2 detailing experimental methodology and results.",
+    "page_start": 2,
+    "page_end": 2,
+    "section": "2. Methodology",
+    "source": {
+      "file_name": "sample.pdf",
+      "document_id": "doc_sample_01"
+    }
+  },
+  {
+    "document_id": "doc_sample_01",
+    "chunk_id": "chunk_sample_01_0003",
+    "document_title": "Sample Research Document",
+    "text": "This is sample text for chunk 3 discussing findings, limitations, and conclusions.",
+    "page_start": 3,
+    "page_end": 3,
+    "section": "3. Conclusion",
+    "source": {
+      "file_name": "sample.pdf",
+      "document_id": "doc_sample_01"
+    }
+  }
+]

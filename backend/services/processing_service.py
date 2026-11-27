@@ -9,16 +9,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from backend.config import Settings, get_settings
-from backend.document_processing.chunker import DocumentChunker
-from backend.document_processing.duplicate_detector import DuplicateDetector
-from backend.document_processing.metadata_extractor import (
+from document_processing.chunker import DocumentChunker
+from document_processing.duplicate_detector import DuplicateDetector
+from document_processing.metadata_extractor import (
     ExtractedMetadata,
     MetadataExtractor,
 )
-from backend.document_processing.ocr_processor import OCRProcessor
-from backend.document_processing.pdf_extractor import PDFExtractor
-from backend.document_processing.section_detector import DetectedSection, SectionDetector
-from backend.document_processing.text_cleaner import TextCleaner
+from document_processing.ocr_processor import OCRProcessor
+from document_processing.pdf_extractor import PDFExtractor
+from document_processing.section_detector import DetectedSection, SectionDetector
+from document_processing.text_cleaner import TextCleaner
 from backend.models.schemas import ProcessedChunk, ProcessingStatus
 from backend.services.document_service import DocumentService
 

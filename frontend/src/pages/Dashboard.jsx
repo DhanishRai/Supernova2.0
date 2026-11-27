@@ -33,7 +33,11 @@ export function Dashboard() {
   const totalUploaded = documents.length
   const completedDocs = documents.filter((d) => d.status === 'completed')
   const processingDocs = documents.filter(
-    (d) => d.status === 'processing' || d.status === 'queued' || d.status === 'uploading',
+    (d) =>
+      d.status === 'processing' ||
+      d.status === 'queued' ||
+      d.status === 'uploading' ||
+      d.status === 'uploaded',
   )
   const failedDocs = documents.filter((d) => d.status === 'failed')
 

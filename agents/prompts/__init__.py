@@ -1,3 +1,1 @@
-"""Prompt templates for research intelligence agents."""
-
-from member2_ai.prompts import *
+"""Prompt templates and system instructions for Member 2 AI agents."""
