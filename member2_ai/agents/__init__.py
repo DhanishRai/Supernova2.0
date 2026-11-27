@@ -14,20 +14,36 @@ from .gemini_service import (
 )
 from .schemas import (
     ChunkProcessingError,
+    CommonFinding,
+    CommonTopic,
     Concept,
+    ContradictoryFinding,
     DocumentChunk,
+    DocumentContribution,
+    EvidenceReference,
     ExtractedKnowledge,
     Finding,
     Limitation,
     Methodology,
+    MethodologyComparison,
+    RecurringLimitation,
+    ResearchSynthesis,
+    ResearchTrend,
     SourceReference,
+    SynthesisCoverage,
 )
+from .synthesis_agent import SynthesisAgent
 
 __all__ = [
     "ChunkProcessingError",
+    "CommonFinding",
+    "CommonTopic",
     "Concept",
+    "ContradictoryFinding",
     "DEFAULT_GEMINI_MODEL",
     "DocumentChunk",
+    "DocumentContribution",
+    "EvidenceReference",
     "ExtractedKnowledge",
     "ExtractionAgent",
     "Finding",
@@ -41,5 +57,11 @@ __all__ = [
     "GeminiValidationError",
     "Limitation",
     "Methodology",
+    "MethodologyComparison",
+    "RecurringLimitation",
+    "ResearchSynthesis",
+    "ResearchTrend",
     "SourceReference",
+    "SynthesisAgent",
+    "SynthesisCoverage",
 ]

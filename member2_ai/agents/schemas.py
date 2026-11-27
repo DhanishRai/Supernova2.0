@@ -320,3 +320,230 @@ class ExtractedKnowledge(BaseModel):
     @classmethod
     def _clean_objectives(cls, values: list[str]) -> list[str]:
         return [item.strip() for item in values if item and item.strip()]
+
+
+class EvidenceReference(BaseModel):
+    """Cross-paper evidence citation linked to a document and optional finding/chunk/page."""
+
+    document_id: str = Field(..., min_length=1, description="Source document identifier.")
+    finding_id: Optional[str] = Field(
+        default=None,
+        description="Finding identifier within the source document, if applicable.",
+    )
+    chunk_id: Optional[str] = Field(
+        default=None,
+        description="Chunk identifier within the source document, if available.",
+    )
+    page: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Page number within the source document, if available.",
+    )
+    quote: Optional[str] = Field(
+        default=None,
+        description="Original supporting evidence passage, if available.",
+    )
+
+    @field_validator("document_id")
+    @classmethod
+    def _check_doc_id(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("finding_id", "chunk_id", "quote")
+    @classmethod
+    def _normalize_optional_str(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+def _dedupe_evidence_refs(refs: list[EvidenceReference]) -> list[EvidenceReference]:
+    seen: set[tuple[str, Optional[str], Optional[str], Optional[int]]] = set()
+    result: list[EvidenceReference] = []
+    for ref in refs:
+        key = (ref.document_id, ref.finding_id, ref.chunk_id, ref.page)
+        if key not in seen:
+            seen.add(key)
+            result.append(ref)
+    return result
+
+
+class _SynthesisComparisonBase(BaseModel):
+    """Shared base model for evidence-backed cross-paper comparison items."""
+
+    description: str = Field(..., min_length=1, description="Synthesis comparison statement.")
+    supporting_document_ids: list[str] = Field(
+        default_factory=list,
+        description="Identifiers of documents supporting this comparison.",
+    )
+    supporting_finding_ids: list[str] = Field(
+        default_factory=list,
+        description="Identifiers of findings supporting this comparison.",
+    )
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list,
+        description="Preserved source references backing this comparison.",
+    )
+
+    @field_validator("description")
+    @classmethod
+    def _check_description(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("supporting_document_ids", "supporting_finding_ids")
+    @classmethod
+    def _clean_id_lists(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in values if item and item.strip()))
+
+
+class CommonTopic(_SynthesisComparisonBase):
+    """A shared research topic appearing across multiple papers."""
+
+    topic: str = Field(..., min_length=1, description="Canonical name of the shared topic.")
+
+    @field_validator("topic")
+    @classmethod
+    def _check_topic(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+
+class CommonFinding(_SynthesisComparisonBase):
+    """A finding supported by multiple independent documents."""
+
+
+class ContradictoryFinding(_SynthesisComparisonBase):
+    """A conflicting or diverging finding across papers with two-sided evidence."""
+
+    is_genuine_contradiction: bool = Field(
+        default=True,
+        description="True when findings directly conflict; False when driven by dataset/condition differences.",
+    )
+    contextual_differences: Optional[str] = Field(
+        default=None,
+        description="Differences in datasets, populations, conditions, or methodologies explaining the divergence.",
+    )
+    side_a_summary: str = Field(..., min_length=1, description="Summary of the first position.")
+    side_a_document_ids: list[str] = Field(default_factory=list)
+    side_a_finding_ids: list[str] = Field(default_factory=list)
+    side_a_evidence_references: list[EvidenceReference] = Field(default_factory=list)
+    side_b_summary: str = Field(..., min_length=1, description="Summary of the opposing position.")
+    side_b_document_ids: list[str] = Field(default_factory=list)
+    side_b_finding_ids: list[str] = Field(default_factory=list)
+    side_b_evidence_references: list[EvidenceReference] = Field(default_factory=list)
+
+    @field_validator("side_a_summary", "side_b_summary")
+    @classmethod
+    def _check_side_summaries(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator(
+        "side_a_document_ids",
+        "side_a_finding_ids",
+        "side_b_document_ids",
+        "side_b_finding_ids",
+    )
+    @classmethod
+    def _clean_side_ids(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in values if item and item.strip()))
+
+    @model_validator(mode="after")
+    def _aggregate_both_sides(self) -> ContradictoryFinding:
+        self.supporting_document_ids = list(
+            dict.fromkeys(
+                [
+                    *self.supporting_document_ids,
+                    *self.side_a_document_ids,
+                    *self.side_b_document_ids,
+                ]
+            )
+        )
+        self.supporting_finding_ids = list(
+            dict.fromkeys(
+                [
+                    *self.supporting_finding_ids,
+                    *self.side_a_finding_ids,
+                    *self.side_b_finding_ids,
+                ]
+            )
+        )
+        self.evidence_references = _dedupe_evidence_refs(
+            [
+                *self.evidence_references,
+                *self.side_a_evidence_references,
+                *self.side_b_evidence_references,
+            ]
+        )
+        return self
+
+
+class MethodologyComparison(_SynthesisComparisonBase):
+    """Comparison of repeated or diverging methodologies across papers."""
+
+    methodology_name: str = Field(
+        ...,
+        min_length=1,
+        description="Name of the methodology or methodological dimension compared.",
+    )
+    approach_differences: Optional[str] = Field(
+        default=None,
+        description="Key differences in experimental setup, datasets, or assumptions across papers.",
+    )
+
+    @field_validator("methodology_name")
+    @classmethod
+    def _check_methodology_name(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+
+class RecurringLimitation(_SynthesisComparisonBase):
+    """A limitation reported across multiple papers."""
+
+
+class ResearchTrend(_SynthesisComparisonBase):
+    """An overarching research trend synthesized from the supplied papers."""
+
+    trend: str = Field(..., min_length=1, description="Short title of the observed research trend.")
+
+    @field_validator("trend")
+    @classmethod
+    def _check_trend(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+
+class DocumentContribution(BaseModel):
+    """Per-document participation and provenance completeness record."""
+
+    document_id: str = Field(..., min_length=1)
+    findings_count: int = Field(default=0, ge=0)
+    concepts_count: int = Field(default=0, ge=0)
+    methodologies_count: int = Field(default=0, ge=0)
+    limitations_count: int = Field(default=0, ge=0)
+    has_missing_source_references: bool = False
+    included_in_synthesis: bool = True
+    batch_index: Optional[int] = Field(default=None, ge=0)
+
+
+class SynthesisCoverage(BaseModel):
+    """Tracks document inclusion, omissions, and batch execution during synthesis."""
+
+    total_documents_supplied: int = Field(default=0, ge=0)
+    synthesized_document_ids: list[str] = Field(default_factory=list)
+    omitted_document_ids: list[str] = Field(default_factory=list)
+    document_contributions: list[DocumentContribution] = Field(default_factory=list)
+    total_batches: int = Field(default=0, ge=0)
+    failed_batches: int = Field(default=0, ge=0)
+
+
+class ResearchSynthesis(BaseModel):
+    """Cross-paper synthesis output comparing multiple ExtractedKnowledge records."""
+
+    document_ids: list[str] = Field(default_factory=list)
+    common_topics: list[CommonTopic] = Field(default_factory=list)
+    common_findings: list[CommonFinding] = Field(default_factory=list)
+    contradictory_findings: list[ContradictoryFinding] = Field(default_factory=list)
+    methodology_comparisons: list[MethodologyComparison] = Field(default_factory=list)
+    recurring_limitations: list[RecurringLimitation] = Field(default_factory=list)
+    research_trends: list[ResearchTrend] = Field(default_factory=list)
+    coverage: SynthesisCoverage = Field(default_factory=SynthesisCoverage)
+    uncertainties: list[str] = Field(default_factory=list)
