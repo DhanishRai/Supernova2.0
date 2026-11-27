@@ -6,7 +6,7 @@ export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 60000,
+  timeout: 120000,
   headers: {
     'Content-Type': 'application/json',
   },

@@ -1,0 +1,136 @@
+{
+  "directed": true,
+  "graph": {
+    "document_set_id": "set_research_2026"
+  },
+  "links": [
+    {
+      "relationship_type": "RelationshipType.RELATED_TO",
+      "source": "paper:doc_transf_001",
+      "target": "concept:self-attention-mechanism"
+    },
+    {
+      "relationship_type": "RelationshipType.USES",
+      "source": "paper:doc_transf_001",
+      "target": "concept:standard-attention"
+    },
+    {
+      "relationship_type": "RelationshipType.USES",
+      "source": "paper:doc_transf_001",
+      "target": "method:flashattention-2-acceleration-benchmarking"
+    },
+    {
+      "relationship_type": "RelationshipType.RELATED_TO",
+      "source": "paper:doc_transf_001",
+      "target": "gap:standard-attention-suffers-from-quadrat-815524d6"
+    },
+    {
+      "relationship_type": "RelationshipType.USES",
+      "source": "paper:doc_mamba_002",
+      "target": "concept:selective-state-space-models"
+    },
+    {
+      "relationship_type": "RelationshipType.RELATED_TO",
+      "source": "paper:doc_mamba_002",
+      "target": "concept:multi-head-attention"
+    },
+    {
+      "relationship_type": "RelationshipType.RELATED_TO",
+      "source": "paper:doc_mamba_002",
+      "target": "concept:selective-state-space-architectures"
+    },
+    {
+      "relationship_type": "RelationshipType.USES",
+      "source": "paper:doc_mamba_002",
+      "target": "method:systematic-comparative-evaluations"
+    },
+    {
+      "relationship_type": "RelationshipType.SUPPORTS",
+      "source": "finding:doc_mamba_002:finding-1",
+      "target": "paper:doc_mamba_002"
+    },
+    {
+      "relationship_type": "RelationshipType.SUPPORTS",
+      "source": "finding:doc_mamba_002:finding-1",
+      "target": "method:systematic-comparative-evaluations"
+    }
+  ],
+  "multigraph": false,
+  "nodes": [
+    {
+      "authors": [],
+      "document_id": "doc_transf_001",
+      "document_set_id": "set_research_2026",
+      "document_set_ids": [
+        "set_research_2026"
+      ],
+      "evidence_references": [],
+      "file_name": "paper_transformers.pdf",
+      "id": "paper:doc_transf_001",
+      "label": "Attention Mechanisms and Computational Bottlenecks in Transformer Architectures",
+      "node_type": "NodeType.RESEARCH_PAPER",
+      "title": "Attention Mechanisms in Transformers",
+      "year": null
+    },
+    {
+      "authors": [],
+      "document_id": "doc_mamba_002",
+      "document_set_id": "set_research_2026",
+      "document_set_ids": [
+        "set_research_2026"
+      ],
+      "evidence_references": [],
+      "file_name": "paper_mamba.pdf",
+      "id": "paper:doc_mamba_002",
+      "label": "State Space Duality and Sub-Quadratic Sequence Models: Mamba vs Transformers",
+      "node_type": "NodeType.RESEARCH_PAPER",
+      "title": "State Space Duality and Mamba",
+      "year": null
+    },
+    {
+      "id": "concept:self-attention-mechanism",
+      "label": "Self-attention mechanism",
+      "node_type": "NodeType.CONCEPT"
+    },
+    {
+      "id": "concept:standard-attention",
+      "label": "Standard attention",
+      "node_type": "NodeType.CONCEPT"
+    },
+    {
+      "id": "method:flashattention-2-acceleration-benchmarking",
+      "label": "FlashAttention-2 acceleration benchmarking",
+      "node_type": "NodeType.METHODOLOGY"
+    },
+    {
+      "id": "gap:standard-attention-suffers-from-quadrat-815524d6",
+      "label": "Standard attention suffers from quadratic complexity.",
+      "node_type": "NodeType.RESEARCH_GAP"
+    },
+    {
+      "id": "concept:selective-state-space-models",
+      "label": "Selective state space models",
+      "node_type": "NodeType.CONCEPT"
+    },
+    {
+      "id": "concept:multi-head-attention",
+      "label": "Multi-head attention",
+      "node_type": "NodeType.CONCEPT"
+    },
+    {
+      "id": "concept:selective-state-space-architectures",
+      "label": "Selective state space architectures",
+      "node_type": "NodeType.CONCEPT"
+    },
+    {
+      "id": "method:systematic-comparative-evaluations",
+      "label": "Systematic comparative evaluations",
+      "node_type": "NodeType.METHODOLOGY"
+    },
+    {
+      "id": "finding:doc_mamba_002:finding-1",
+      "label": "Systematic comparative evaluations were performed against 7B transformer baselines involving sequence lengths of 16,384.",
+      "node_type": "NodeType.FINDING"
+    }
+  ]
+}

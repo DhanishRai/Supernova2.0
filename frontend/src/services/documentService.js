@@ -52,7 +52,12 @@ export async function uploadDocument(file, onProgress) {
     },
   })
 
-  return response.data
+  const firstDoc = response.data?.documents?.[0]
+  return {
+    ...response.data,
+    document_id: response.data?.document_id || firstDoc?.document_id,
+    filename: response.data?.filename || firstDoc?.filename || file.name,
+  }
 }
 
 /**
@@ -137,6 +142,38 @@ export async function getDocumentStatus(documentId) {
 }
 
 /**
+ * Initiate background processing for uploaded documents
+ * @param {string[]} documentIds
+ * @returns {Promise<{ queued_count: number, items: Array }>}
+ */
+export async function processDocuments(documentIds) {
+  if (USE_MOCK) {
+    return { queued_count: documentIds.length, items: [] }
+  }
+
+  const response = await api.post('/api/documents/process', {
+    document_ids: documentIds,
+  })
+  return response.data
+}
+
+/**
+ * List all uploaded documents from MongoDB
+ * @param {number} [limit=50]
+ * @returns {Promise<{ documents: Array, total: number }>}
+ */
+export async function listDocuments(limit = 50) {
+  if (USE_MOCK) {
+    return { documents: mockDocuments, total: mockDocuments.length }
+  }
+
+  const response = await api.get('/api/documents', {
+    params: { limit },
+  })
+  return response.data
+}
+
+/**
  * Retry processing for a document
  * @param {string} documentId
  * @param {string} filename
@@ -154,6 +191,8 @@ export function resetMockDocument(documentId, filename = 'retry.pdf') {
 export default {
   uploadDocument,
   getDocumentStatus,
+  processDocuments,
+  listDocuments,
   resetMockDocument,
 }
 

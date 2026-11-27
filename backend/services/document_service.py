@@ -15,7 +15,7 @@ from pymongo.errors import PyMongoError
 
 from backend.config import Settings, get_settings
 from backend.database import DatabaseManager, db_manager
-from backend.document_processing.duplicate_detector import DuplicateDetector
+from document_processing.duplicate_detector import DuplicateDetector
 from backend.models.document import (
     CHUNKS_COLLECTION,
     DOCUMENTS_COLLECTION,
@@ -204,12 +204,15 @@ class DocumentService:
             else:
                 total_uploaded += 1
 
+        first_doc = results[0] if results else None
         return MultiUploadResponse(
             message="Upload completed",
             documents=results,
             total_uploaded=total_uploaded,
             total_duplicates=total_duplicates,
             total_failed=total_failed,
+            document_id=first_doc.document_id if first_doc else None,
+            filename=first_doc.file_name if first_doc else None,
         )
 
     def create_document(self, record: DocumentRecord) -> DocumentRecord:

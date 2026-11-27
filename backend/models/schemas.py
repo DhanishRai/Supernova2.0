@@ -152,6 +152,45 @@ class MultiUploadResponse(BaseModel):
     total_uploaded: int = Field(..., ge=0)
     total_duplicates: int = Field(..., ge=0)
     total_failed: int = Field(..., ge=0)
+    document_id: str | None = Field(default=None, description="Primary document ID for single-file compatibility")
+    filename: str | None = Field(default=None, description="Primary filename for single-file compatibility")
+
+
+class SharedEvidence(BaseModel):
+    """Agreed cross-team Evidence contract."""
+
+    document_id: str
+    chunk_id: str
+    page: int
+    section: str = "General"
+    passage: str
+
+
+class SharedKnowledgeGraph(BaseModel):
+    """Agreed cross-team Knowledge Graph contract."""
+
+    nodes: list[dict[str, Any]] = Field(default_factory=list)
+    edges: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class SharedExtractedKnowledge(BaseModel):
+    """Agreed cross-team Extracted Knowledge contract."""
+
+    document_id: str
+    concepts: list[dict[str, Any]] = Field(default_factory=list)
+    findings: list[dict[str, Any]] = Field(default_factory=list)
+    methodologies: list[dict[str, Any]] = Field(default_factory=list)
+    limitations: list[dict[str, Any]] = Field(default_factory=list)
+    research_problem: str = ""
+    objectives: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class SharedRAGResponse(BaseModel):
+    """Agreed cross-team RAG Response contract."""
+
+    answer: str
+    sources: list[dict[str, Any]] = Field(default_factory=list)
+    related_concepts: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ProcessDocumentsRequest(BaseModel):
@@ -186,6 +225,7 @@ class DocumentStatusResponse(BaseModel):
     document_id: str
     status: ProcessingStatus
     progress: int | None = Field(default=None, ge=0, le=100)
+    stage: str | None = Field(default=None, description="Current processing stage description")
     error_message: str | None = None
     updated_at: datetime
 

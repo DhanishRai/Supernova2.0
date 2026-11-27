@@ -67,18 +67,25 @@ def get_processing_service(
     summary="Upload one or more PDF documents",
 )
 async def upload_documents(
-    files: list[UploadFile] = File(..., description="One or more PDF files to upload"),
+    files: list[UploadFile] = File(default=None, description="One or more PDF files to upload"),
+    file: UploadFile | None = File(default=None, description="Single PDF file to upload (frontend convenience)"),
     service: DocumentService = Depends(get_document_service),
 ) -> MultiUploadResponse:
     """Validate, deduplicate, store on disk, and register uploaded PDFs in MongoDB."""
-    if not files:
+    all_uploads: list[UploadFile] = []
+    if files:
+        all_uploads.extend(files)
+    if file:
+        all_uploads.append(file)
+
+    if not all_uploads:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="At least one PDF file must be provided.",
         )
 
     payloads: list[tuple[str, str | None, bytes]] = []
-    for upload in files:
+    for upload in all_uploads:
         content = await upload.read()
         payloads.append(
             (upload.filename or "unnamed.pdf", upload.content_type, content)
@@ -225,10 +232,30 @@ def get_document_status(
             detail=f"Document '{document_id}' not found.",
         )
 
+    # Derive a human-readable stage from the status and progress
+    _status_val = str(record.status)
+    _progress = record.progress or 0
+    if _status_val == ProcessingStatus.COMPLETED.value:
+        _stage = "Processing completed"
+    elif _status_val == ProcessingStatus.FAILED.value:
+        _stage = "Processing failed"
+    elif _status_val == ProcessingStatus.PROCESSING.value:
+        if _progress < 20:
+            _stage = "Parsing PDF and extracting text"
+        elif _progress < 60:
+            _stage = "Detecting sections and cleaning text"
+        elif _progress < 85:
+            _stage = "Chunking document content"
+        else:
+            _stage = "Finalizing and saving results"
+    else:
+        _stage = "Queued for processing"
+
     return DocumentStatusResponse(
         document_id=record.document_id,
         status=ProcessingStatus(record.status),
         progress=record.progress,
+        stage=_stage,
         error_message=record.error_message,
         updated_at=record.updated_at,
     )

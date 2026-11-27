@@ -24,6 +24,7 @@ function StatusBadge({ status }) {
         </Badge>
       )
     case 'processing':
+    case 'uploaded':
       return (
         <Badge className="bg-sky-100 text-sky-950 border-2 border-border font-medium">
           <Loader2 className="size-3 mr-1 animate-spin text-sky-700" />
