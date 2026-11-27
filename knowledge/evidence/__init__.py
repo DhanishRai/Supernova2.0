@@ -1,1 +1,5 @@
-"""Evidence storage package (reserved for later step)."""
+"""Original source evidence storage package."""
+
+from knowledge.evidence.evidence_store import EvidenceStore, StoredEvidenceRecord
+
+__all__ = ["EvidenceStore", "StoredEvidenceRecord"]
