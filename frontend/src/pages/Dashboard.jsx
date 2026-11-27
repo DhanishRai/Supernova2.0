@@ -51,10 +51,10 @@ export function Dashboard() {
         </p>
       </div>
 
-      {/* Stat Cards - Harmonious low-intensity pastel accents */}
+      {/* Stat Cards - Harmonious low-intensity pastel accents with hover intensity boost */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {/* Total Papers: Warm Amber */}
-        <Card className="p-4 bg-amber-100 border-2 border-border shadow-shadow">
+        <Card className="p-4 bg-amber-100 hover:bg-amber-200 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Papers</span>
             <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-amber-200">
@@ -68,7 +68,7 @@ export function Dashboard() {
         </Card>
 
         {/* Processing: Soft Sky */}
-        <Card className="p-4 bg-sky-100 border-2 border-border shadow-shadow">
+        <Card className="p-4 bg-sky-100 hover:bg-sky-200 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Processing</span>
             <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-sky-200">
@@ -82,7 +82,7 @@ export function Dashboard() {
         </Card>
 
         {/* Completed: Soft Mint Emerald */}
-        <Card className="p-4 bg-emerald-100 border-2 border-border shadow-shadow">
+        <Card className="p-4 bg-emerald-100 hover:bg-emerald-200 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Completed</span>
             <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-emerald-200">
@@ -96,7 +96,7 @@ export function Dashboard() {
         </Card>
 
         {/* Failed: Soft Rose */}
-        <Card className="p-4 bg-rose-100 border-2 border-border shadow-shadow">
+        <Card className="p-4 bg-rose-100 hover:bg-rose-200 border-2 border-border shadow-shadow">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase tracking-wide text-foreground/70">Failed</span>
             <div className="flex size-7 items-center justify-center rounded-base border-2 border-border bg-rose-200">
@@ -114,7 +114,7 @@ export function Dashboard() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Upload Card: Subtle Warm Cream */}
         <div className="lg:col-span-6 space-y-4">
-          <Card className="bg-amber-50/80 border-2 border-border shadow-shadow">
+          <Card className="bg-amber-50/80 hover:bg-amber-100 border-2 border-border shadow-shadow">
             <CardHeader>
               <CardTitle>Upload Papers</CardTitle>
               <CardDescription>
@@ -129,7 +129,7 @@ export function Dashboard() {
 
         {/* Processing Pipeline Card: Subtle Sky Tint */}
         <div className="lg:col-span-6 space-y-4">
-          <Card className="bg-sky-50/80 border-2 border-border shadow-shadow">
+          <Card className="bg-sky-50/80 hover:bg-sky-100 border-2 border-border shadow-shadow">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle>Processing Pipeline</CardTitle>
@@ -152,7 +152,7 @@ export function Dashboard() {
       {/* Knowledge Overview and Research Insights */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {/* Knowledge Overview Card: Soft Lavender */}
-        <Card className="bg-violet-50/90 border-2 border-border shadow-shadow">
+        <Card className="bg-violet-50/90 hover:bg-violet-100 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle>Knowledge Overview</CardTitle>
             <CardDescription>
@@ -216,7 +216,7 @@ export function Dashboard() {
         </Card>
 
         {/* Research Insights Card: Soft Sage / Mint */}
-        <Card className="bg-emerald-50/90 border-2 border-border shadow-shadow">
+        <Card className="bg-emerald-50/90 hover:bg-emerald-100 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle>Research Insights</CardTitle>
             <CardDescription>
@@ -272,7 +272,7 @@ export function Dashboard() {
       </div>
 
       {/* Recent Activity Card: Soft Warm Tint */}
-      <Card className="bg-orange-50/80 border-2 border-border shadow-shadow">
+      <Card className="bg-orange-50/80 hover:bg-orange-100 border-2 border-border shadow-shadow">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="size-4" />

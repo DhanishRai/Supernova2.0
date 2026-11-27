@@ -54,7 +54,7 @@ export function KnowledgeMap() {
           </EmptyContent>
         </Empty>
       ) : (
-        <Card className="bg-violet-50/80 border-2 border-border shadow-shadow">
+        <Card className="bg-violet-50/80 hover:bg-violet-100 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="size-4" />

@@ -54,7 +54,7 @@ export function LearningWorkspace() {
           </EmptyContent>
         </Empty>
       ) : (
-        <Card className="bg-amber-50/80 border-2 border-border shadow-shadow">
+        <Card className="bg-amber-50/80 hover:bg-amber-100 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookCheck className="size-4" />

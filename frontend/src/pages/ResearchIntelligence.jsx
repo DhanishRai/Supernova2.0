@@ -54,7 +54,7 @@ export function ResearchIntelligence() {
           </EmptyContent>
         </Empty>
       ) : (
-        <Card className="bg-emerald-50/80 border-2 border-border shadow-shadow">
+        <Card className="bg-emerald-50/80 hover:bg-emerald-100 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Layers className="size-4" />

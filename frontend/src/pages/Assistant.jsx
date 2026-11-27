@@ -54,7 +54,7 @@ export function Assistant() {
           </EmptyContent>
         </Empty>
       ) : (
-        <Card className="bg-sky-50/80 border-2 border-border shadow-shadow">
+        <Card className="bg-sky-50/80 hover:bg-sky-100 border-2 border-border shadow-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Bot className="size-4" />
