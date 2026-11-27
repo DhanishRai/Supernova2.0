@@ -1,6 +1,16 @@
 """Agent services and Pydantic schemas for Member 2 AI."""
 
 from .extraction_agent import ExtractionAgent
+from .decision_agent import (
+    DecisionInput,
+    DecisionReport,
+    DecisionRisk,
+    DecisionSourceReference,
+    DecisionSupportAgent,
+    EvidenceAssessment,
+    Recommendation,
+    ResearchOption,
+)
 from .gap_analysis_agent import GapAnalysisAgent
 from .learning_agent import (
     ActiveRecallQuestion,
@@ -70,9 +80,15 @@ __all__ = [
     "ConceptExplanation",
     "ContradictoryFinding",
     "DEFAULT_GEMINI_MODEL",
+    "DecisionInput",
+    "DecisionReport",
+    "DecisionRisk",
+    "DecisionSourceReference",
+    "DecisionSupportAgent",
     "DocumentChunk",
     "DocumentContribution",
     "EvidenceItem",
+    "EvidenceAssessment",
     "EvidenceReference",
     "EvidenceType",
     "ExtractedKnowledge",
@@ -108,6 +124,8 @@ __all__ = [
     "QuizQuestion",
     "RecurringLimitation",
     "RelationshipType",
+    "Recommendation",
+    "ResearchOption",
     "ResearchSynthesis",
     "ResearchTrend",
     "RevisionRecommendation",
