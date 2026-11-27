@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import Enum
 from typing import Any, Optional
 from uuid import uuid4
 
@@ -547,3 +548,146 @@ class ResearchSynthesis(BaseModel):
     research_trends: list[ResearchTrend] = Field(default_factory=list)
     coverage: SynthesisCoverage = Field(default_factory=SynthesisCoverage)
     uncertainties: list[str] = Field(default_factory=list)
+
+
+class NodeType(str, Enum):
+    """Canonical node types in the provisional Member 3 knowledge graph contract."""
+
+    CONCEPT = "CONCEPT"
+    RESEARCH_PAPER = "RESEARCH_PAPER"
+    FINDING = "FINDING"
+    METHODOLOGY = "METHODOLOGY"
+    RESEARCH_GAP = "RESEARCH_GAP"
+
+
+class RelationshipType(str, Enum):
+    """Canonical directed relationship types in the provisional knowledge graph contract."""
+
+    IS_A = "IS_A"
+    USES = "USES"
+    DEPENDS_ON = "DEPENDS_ON"
+    SUPPORTS = "SUPPORTS"
+    CONTRADICTS = "CONTRADICTS"
+    RELATED_TO = "RELATED_TO"
+
+
+class GraphNode(BaseModel):
+    """A deduplicated entity node in the evidence-backed knowledge graph."""
+
+    node_id: str = Field(..., min_length=1, description="Deterministic unique node identifier.")
+    node_type: NodeType = Field(..., description="Semantic category of the node.")
+    label: str = Field(..., min_length=1, description="Short human-readable node label.")
+    description: str = Field(
+        default="",
+        description="Concise contextual description of the node entity.",
+    )
+    source_document_ids: list[str] = Field(
+        default_factory=list,
+        description="Source document identifiers contributing to this node.",
+    )
+
+    @field_validator("node_id", "label")
+    @classmethod
+    def _check_required_fields(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("description")
+    @classmethod
+    def _strip_description(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("source_document_ids")
+    @classmethod
+    def _clean_doc_ids(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in values if item and item.strip()))
+
+
+class GraphEdge(BaseModel):
+    """A directed, evidence-backed relationship connecting two GraphNode endpoints."""
+
+    edge_id: str = Field(..., min_length=1, description="Deterministic unique edge identifier.")
+    source_node_id: str = Field(..., min_length=1, description="Origin GraphNode identifier.")
+    target_node_id: str = Field(..., min_length=1, description="Destination GraphNode identifier.")
+    relationship_type: RelationshipType = Field(..., description="Semantic relationship type.")
+    evidence: str = Field(default="", description="Supporting evidence text for the relationship.")
+    source_document_ids: list[str] = Field(
+        default_factory=list,
+        description="Document identifiers supporting this relationship.",
+    )
+    source_chunk_ids: list[str] = Field(
+        default_factory=list,
+        description="Chunk identifiers supporting this relationship.",
+    )
+    page_references: list[int] = Field(
+        default_factory=list,
+        description="Zero- or one-based page numbers where evidence appears.",
+    )
+    confidence: float = Field(
+        default=0.7,
+        ge=0.0,
+        le=1.0,
+        description="Normalized confidence score in [0.0, 1.0].",
+    )
+
+    @field_validator("edge_id", "source_node_id", "target_node_id")
+    @classmethod
+    def _check_required_ids(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("evidence")
+    @classmethod
+    def _strip_evidence(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("source_document_ids", "source_chunk_ids")
+    @classmethod
+    def _clean_id_lists(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in values if item and item.strip()))
+
+    @field_validator("page_references")
+    @classmethod
+    def _validate_pages(cls, values: list[int]) -> list[int]:
+        cleaned: list[int] = []
+        seen: set[int] = set()
+        for page in values:
+            if page < 0:
+                raise ValueError(f"page_references entries must be >= 0, got {page}.")
+            if page not in seen:
+                seen.add(page)
+                cleaned.append(page)
+        return cleaned
+
+
+class KnowledgeGraph(BaseModel):
+    """JSON-compatible knowledge graph payload following the provisional Member 3 contract."""
+
+    nodes: list[GraphNode] = Field(default_factory=list)
+    edges: list[GraphEdge] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_graph_integrity(self) -> KnowledgeGraph:
+        node_ids: set[str] = set()
+        for node in self.nodes:
+            if node.node_id in node_ids:
+                raise ValueError(f"Duplicate node_id detected in KnowledgeGraph: '{node.node_id}'.")
+            node_ids.add(node.node_id)
+
+        for edge in self.edges:
+            if edge.source_node_id not in node_ids:
+                raise ValueError(
+                    f"Edge '{edge.edge_id}' references unknown source_node_id '{edge.source_node_id}'."
+                )
+            if edge.target_node_id not in node_ids:
+                raise ValueError(
+                    f"Edge '{edge.edge_id}' references unknown target_node_id '{edge.target_node_id}'."
+                )
+            if edge.source_node_id == edge.target_node_id:
+                raise ValueError(
+                    f"Edge '{edge.edge_id}' forms an unsupported self-loop on '{edge.source_node_id}'."
+                )
+        return self
+
+    def to_json_dict(self) -> dict[str, Any]:
+        """Serialize the knowledge graph into a JSON-compatible dictionary for Member 3."""
+        return self.model_dump(mode="json")
