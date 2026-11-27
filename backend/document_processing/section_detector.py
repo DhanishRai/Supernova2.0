@@ -14,6 +14,7 @@ class DetectedSection:
     text: str
     page_start: int
     page_end: int
+    page_spans: tuple[tuple[int, int, int], ...] = ()
 
 
 class SectionDetector:
@@ -68,46 +69,30 @@ class SectionDetector:
         pages: list[tuple[int, str]],
         default_section: str = "General",
     ) -> list[DetectedSection]:
-        """Group page text into DetectedSection blocks with page spans."""
+        """Group page text into DetectedSection blocks with exact page spans."""
         sections: list[DetectedSection] = []
         current_title = default_section
-        current_lines: list[str] = []
+        current_entries: list[tuple[int, str]] = []
         current_start: int | None = None
         current_end: int | None = None
 
-        for page_number, text in pages:
-            for line in text.splitlines():
-                stripped = line.strip()
-                if not stripped:
-                    if current_lines and current_lines[-1] != "":
-                        current_lines.append("")
-                    continue
+        def _flush_section() -> None:
+            if not current_entries or current_start is None or current_end is None:
+                return
+            parts: list[str] = []
+            spans: list[tuple[int, int, int]] = []
+            cursor = 0
+            for page_num, line in current_entries:
+                if parts:
+                    parts.append("\n")
+                    cursor += 1
+                start_offset = cursor
+                parts.append(line)
+                cursor += len(line)
+                if line:
+                    spans.append((start_offset, cursor, page_num))
 
-                if self.is_heading(stripped):
-                    if current_lines and current_start is not None and current_end is not None:
-                        body = "\n".join(current_lines).strip()
-                        if body:
-                            sections.append(
-                                DetectedSection(
-                                    title=current_title,
-                                    text=body,
-                                    page_start=current_start,
-                                    page_end=current_end,
-                                )
-                            )
-                    current_title = stripped.rstrip(":")
-                    current_lines = []
-                    current_start = page_number
-                    current_end = page_number
-                    continue
-
-                if current_start is None:
-                    current_start = page_number
-                current_end = page_number
-                current_lines.append(stripped)
-
-        if current_lines and current_start is not None and current_end is not None:
-            body = "\n".join(current_lines).strip()
+            body = "".join(parts).strip()
             if body:
                 sections.append(
                     DetectedSection(
@@ -115,7 +100,30 @@ class SectionDetector:
                         text=body,
                         page_start=current_start,
                         page_end=current_end,
+                        page_spans=tuple(spans),
                     )
                 )
 
+        for page_number, text in pages:
+            for line in text.splitlines():
+                stripped = line.strip()
+                if not stripped:
+                    if current_entries and current_entries[-1][1] != "":
+                        current_entries.append((page_number, ""))
+                    continue
+
+                if self.is_heading(stripped):
+                    _flush_section()
+                    current_title = stripped.rstrip(":")
+                    current_entries = []
+                    current_start = page_number
+                    current_end = page_number
+                    continue
+
+                if current_start is None:
+                    current_start = page_number
+                current_end = page_number
+                current_entries.append((page_number, stripped))
+
+        _flush_section()
         return sections

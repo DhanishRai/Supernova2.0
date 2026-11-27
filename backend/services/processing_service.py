@@ -127,6 +127,28 @@ class ProcessingService:
             empty_pages=empty_pages,
         )
 
+    def process_document_to_chunks(
+        self,
+        document_id: str,
+        file_path: Path | str,
+        file_name: str | None = None,
+    ) -> list[ProcessedChunk]:
+        """Extract, clean, section, and chunk a PDF into ProcessedChunk objects.
+
+        This method does not depend on MongoDB, Qdrant, or NetworkX, making it
+        safe for direct reuse by downstream team modules.
+        """
+        resolved_path = Path(file_path)
+        resolved_name = file_name or resolved_path.name
+        preprocessed = self.preprocess_file(document_id, resolved_path)
+        chunk_title = preprocessed.metadata.title or Path(resolved_name).stem
+        return self._chunker.chunk_sections(
+            document_id=document_id,
+            file_name=resolved_name,
+            document_title=chunk_title,
+            sections=preprocessed.sections,
+        )
+
     def process_file(
         self,
         document_id: str,
@@ -173,3 +195,18 @@ class ProcessingService:
                 error_message=str(exc),
             )
             raise
+
+
+def process_document_to_chunks(
+    document_id: str,
+    file_path: Path | str,
+    file_name: str | None = None,
+    settings: Settings | None = None,
+) -> list[ProcessedChunk]:
+    """Convenience function to process a PDF file directly into ProcessedChunk objects."""
+    service = ProcessingService(settings=settings)
+    return service.process_document_to_chunks(
+        document_id=document_id,
+        file_path=file_path,
+        file_name=file_name,
+    )
