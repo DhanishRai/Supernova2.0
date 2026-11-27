@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -21,6 +23,13 @@ from backend.models.schemas import ProcessedChunk, ProcessingStatus
 from backend.services.document_service import DocumentService
 
 logger = logging.getLogger(__name__)
+
+_ACTIVE_LOCK = threading.Lock()
+_ACTIVE_DOCUMENT_IDS: set[str] = set()
+
+
+class AlreadyProcessingError(RuntimeError):
+    """Raised when a document is already actively being processed."""
 
 
 @dataclass(frozen=True)
@@ -71,6 +80,21 @@ class ProcessingService:
         )
         self._metadata_extractor = MetadataExtractor()
         self._duplicate_detector = DuplicateDetector()
+
+    @staticmethod
+    def claim_processing(document_id: str) -> bool:
+        """Atomically claim an in-process lock for document_id."""
+        with _ACTIVE_LOCK:
+            if document_id in _ACTIVE_DOCUMENT_IDS:
+                return False
+            _ACTIVE_DOCUMENT_IDS.add(document_id)
+            return True
+
+    @staticmethod
+    def release_processing(document_id: str) -> None:
+        """Release the in-process lock for document_id."""
+        with _ACTIVE_LOCK:
+            _ACTIVE_DOCUMENT_IDS.discard(document_id)
 
     def preprocess_file(
         self,
@@ -149,18 +173,49 @@ class ProcessingService:
             sections=preprocessed.sections,
         )
 
+    def _export_chunks_json(
+        self, document_id: str, chunks: list[ProcessedChunk]
+    ) -> Path:
+        """Persist processed chunks as a JSON file in storage/processed."""
+        self._settings.processed_dir.mkdir(parents=True, exist_ok=True)
+        output_path = self._settings.processed_dir / f"{document_id}_chunks.json"
+        payload = [chunk.model_dump(mode="json") for chunk in chunks]
+        output_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return output_path
+
     def process_file(
         self,
         document_id: str,
         file_path: Path,
         file_name: str,
+        *,
+        preclaimed: bool = False,
     ) -> list[ProcessedChunk]:
-        """Run the full document processing pipeline and persist results."""
-        self._document_service.update_status(
-            document_id, ProcessingStatus.PROCESSING
-        )
+        """Run the full idempotent document processing pipeline and persist results."""
+        if not preclaimed and not self.claim_processing(document_id):
+            raise AlreadyProcessingError(
+                f"Document '{document_id}' is already being processed."
+            )
+
         try:
+            self._document_service.update_status(
+                document_id,
+                ProcessingStatus.PROCESSING,
+                updates={"progress": 10},
+            )
+
+            if not file_path.exists():
+                raise FileNotFoundError(
+                    f"Uploaded PDF file is missing on disk: {file_path}"
+                )
+
             preprocessed = self.preprocess_file(document_id, file_path)
+            self._document_service.update_status(
+                document_id,
+                ProcessingStatus.PROCESSING,
+                updates={"progress": 60},
+            )
+
             chunk_title = preprocessed.metadata.title or Path(file_name).stem
             chunks = self._chunker.chunk_sections(
                 document_id=document_id,
@@ -168,8 +223,14 @@ class ProcessingService:
                 document_title=chunk_title,
                 sections=preprocessed.sections,
             )
+            self._document_service.update_status(
+                document_id,
+                ProcessingStatus.PROCESSING,
+                updates={"progress": 85},
+            )
 
             self._document_service.save_chunks(document_id, chunks)
+            processed_file_path = self._export_chunks_json(document_id, chunks)
             self._document_service.update_status(
                 document_id,
                 ProcessingStatus.COMPLETED,
@@ -178,6 +239,9 @@ class ProcessingService:
                     "authors": preprocessed.metadata.authors,
                     "publication_year": preprocessed.metadata.publication_year,
                     "page_count": preprocessed.page_count,
+                    "chunk_count": len(chunks),
+                    "progress": 100,
+                    "processed_file_path": str(processed_file_path),
                 },
             )
             logger.info(
@@ -189,12 +253,40 @@ class ProcessingService:
             return chunks
         except Exception as exc:
             logger.exception("Failed to process document '%s': %s", document_id, exc)
-            self._document_service.update_status(
-                document_id,
-                ProcessingStatus.FAILED,
-                error_message=str(exc),
-            )
+            try:
+                self._document_service.update_status(
+                    document_id,
+                    ProcessingStatus.FAILED,
+                    error_message=str(exc),
+                    updates={"progress": 0},
+                )
+            except Exception as db_exc:
+                logger.error(
+                    "Failed to persist FAILED status for '%s': %s",
+                    document_id,
+                    db_exc,
+                )
             raise
+        finally:
+            self.release_processing(document_id)
+
+    def run_background_processing(
+        self,
+        document_id: str,
+        file_path: Path,
+        file_name: str,
+    ) -> None:
+        """BackgroundTasks entrypoint that executes process_file safely."""
+        try:
+            self.process_file(
+                document_id=document_id,
+                file_path=file_path,
+                file_name=file_name,
+                preclaimed=True,
+            )
+        except Exception:
+            # Error status and traceback are already recorded inside process_file.
+            return
 
 
 def process_document_to_chunks(

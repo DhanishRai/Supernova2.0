@@ -46,6 +46,15 @@ class DocumentMetadata(BaseModel):
     page_count: int | None = Field(
         default=None, ge=0, description="Total number of pages in the document"
     )
+    chunk_count: int | None = Field(
+        default=None, ge=0, description="Number of processed chunks generated"
+    )
+    progress: int | None = Field(
+        default=None, ge=0, le=100, description="Processing progress percentage (0-100)"
+    )
+    processed_file_path: str | None = Field(
+        default=None, description="Path to exported processed chunks JSON file"
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         description="UTC timestamp when the record was created",
@@ -143,3 +152,48 @@ class MultiUploadResponse(BaseModel):
     total_uploaded: int = Field(..., ge=0)
     total_duplicates: int = Field(..., ge=0)
     total_failed: int = Field(..., ge=0)
+
+
+class ProcessDocumentsRequest(BaseModel):
+    """Request payload for POST /api/documents/process."""
+
+    document_ids: list[str] = Field(
+        ..., min_length=1, description="List of document IDs to process"
+    )
+
+
+class ProcessDocumentItem(BaseModel):
+    """Per-document scheduling outcome for POST /api/documents/process."""
+
+    document_id: str
+    status: str
+    queued: bool
+    message: str
+
+
+class ProcessDocumentsResponse(BaseModel):
+    """Response payload for POST /api/documents/process."""
+
+    message: str
+    documents: list[ProcessDocumentItem]
+
+
+class DocumentStatusResponse(BaseModel):
+    """Response payload for GET /api/documents/status/{document_id}."""
+
+    model_config = ConfigDict(use_enum_values=True)
+
+    document_id: str
+    status: ProcessingStatus
+    progress: int | None = Field(default=None, ge=0, le=100)
+    error_message: str | None = None
+    updated_at: datetime
+
+
+class DocumentListResponse(BaseModel):
+    """Paginated response payload for GET /api/documents."""
+
+    documents: list[DocumentMetadata]
+    total: int = Field(..., ge=0)
+    limit: int = Field(..., ge=1)
+    skip: int = Field(..., ge=0)

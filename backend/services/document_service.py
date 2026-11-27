@@ -257,6 +257,14 @@ class DocumentService:
             logger.error("MongoDB error listing documents: %s", exc)
             raise DatabaseOperationError(f"Database query failed: {exc}") from exc
 
+    def count_documents(self) -> int:
+        """Return total count of stored document metadata records."""
+        try:
+            return int(self._documents.count_documents({}))
+        except PyMongoError as exc:
+            logger.error("MongoDB error counting documents: %s", exc)
+            raise DatabaseOperationError(f"Database count failed: {exc}") from exc
+
     def update_status(
         self,
         document_id: str,
