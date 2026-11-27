@@ -1,0 +1,25 @@
+{
+  "chunks": {
+    "fg_c1": {
+      "document_id": "fraud_gnn_2024",
+      "document_title": "Heterogeneous GNNs for Credit Card Fraud Detection",
+      "document_set_id": "set_fraud_detection_2026",
+      "chunk_id": "fg_c1",
+      "file_name": "chen_2024_gnn_fraud.pdf",
+      "page_number": 2,
+      "section": "1. Introduction",
+      "original_passage": "Credit card fraud rings share device fingerprints and merchant terminals.",
+      "citation_metadata": {
+        "title": "Heterogeneous GNNs for Credit Card Fraud Detection",
+        "authors": [],
+        "year": null,
+        "file_name": "chen_2024_gnn_fraud.pdf",
+        "page_number": 2,
+        "section": "1. Introduction"
+      }
+    }
+  },
+  "evidence_map": {
+    "ev_8551ee7050101014": "fg_c1"
+  }
+}
