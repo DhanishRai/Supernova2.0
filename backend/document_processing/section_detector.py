@@ -1,4 +1,4 @@
-"""Heuristic section heading detection across cleaned document pages."""
+"""Deterministic section heading detection across cleaned document pages."""
 
 from __future__ import annotations
 
@@ -37,6 +37,8 @@ class SectionDetector:
         "discussion",
         "conclusion",
         "conclusions",
+        "limitations",
+        "limitations and future work",
         "future work",
         "acknowledgments",
         "acknowledgements",
@@ -49,11 +51,15 @@ class SectionDetector:
         stripped = line.strip()
         if not stripped or len(stripped) > 90:
             return False
+
+        normalized = re.sub(r"^(?:\d+(?:\.\d+)*|[IVX]+)\.?\s+", "", stripped)
+        if normalized.lower().rstrip(":") in self._KNOWN_HEADINGS:
+            return True
         if stripped.lower().rstrip(":") in self._KNOWN_HEADINGS:
             return True
         if self._NUMBERED_HEADING_RE.match(stripped):
             return True
-        if stripped.isupper() and 3 <= len(stripped.split()) <= 8:
+        if stripped.isupper() and 2 <= len(stripped.split()) <= 8:
             return True
         return False
 
