@@ -54,7 +54,7 @@ export function Dashboard() {
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card className="p-4">
+        <Card className="p-4 bg-yellow-100">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase text-muted-foreground">Papers</span>
             <FileText className="size-4 text-muted-foreground" />
@@ -65,7 +65,7 @@ export function Dashboard() {
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-4 bg-yellow-100">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase text-muted-foreground">Processing</span>
             <Loader2 className={`size-4 text-muted-foreground ${isProcessing ? 'animate-spin' : ''}`} />
@@ -76,7 +76,7 @@ export function Dashboard() {
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-4 bg-yellow-100">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase text-muted-foreground">Completed</span>
             <CheckCircle className="size-4 text-muted-foreground" />
@@ -87,7 +87,7 @@ export function Dashboard() {
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-4 bg-yellow-100">
           <div className="flex items-center justify-between">
             <span className="text-xs font-heading uppercase text-muted-foreground">Failed</span>
             <AlertTriangle className="size-4 text-muted-foreground" />
@@ -102,7 +102,7 @@ export function Dashboard() {
       {/* Upload and Processing Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-6 space-y-4">
-          <Card>
+          <Card className="bg-yellow-100">
             <CardHeader>
               <CardTitle>Upload Papers</CardTitle>
               <CardDescription>
@@ -116,7 +116,7 @@ export function Dashboard() {
         </div>
 
         <div className="lg:col-span-6 space-y-4">
-          <Card>
+          <Card className="bg-yellow-100">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle>Processing Pipeline</CardTitle>
@@ -139,7 +139,7 @@ export function Dashboard() {
       {/* Knowledge Overview and Research Insights */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {/* Knowledge Overview Card */}
-        <Card>
+        <Card className="bg-yellow-100">
           <CardHeader>
             <CardTitle>Knowledge Overview</CardTitle>
             <CardDescription>
@@ -195,7 +195,7 @@ export function Dashboard() {
         </Card>
 
         {/* Research Insights Card */}
-        <Card>
+        <Card className="bg-yellow-100">
           <CardHeader>
             <CardTitle>Research Insights</CardTitle>
             <CardDescription>
@@ -245,7 +245,7 @@ export function Dashboard() {
       </div>
 
       {/* Recent Activity Card */}
-      <Card>
+      <Card className="bg-yellow-100">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="size-4" />

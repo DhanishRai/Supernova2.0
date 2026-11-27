@@ -76,7 +76,7 @@ export function ProgressPanel() {
         return (
           <div
             key={doc.localId}
-            className="rounded-base border-2 border-border bg-background p-4 shadow-shadow space-y-3"
+            className="rounded-base border-2 border-border bg-background p-4 shadow-shadow space-y-3 transition-all hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none motion-reduce:hover:transform-none motion-reduce:transition-none"
           >
             {/* Header info */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
