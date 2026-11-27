@@ -2,15 +2,13 @@
 
 Unified knowledge infrastructure for **Rapid Knowledge Internalization** (Resurrect 2026).
 
-## Architecture
+## Implemented Modules
 
-- **OKF (`knowledge/okf/`)**: Unified Open Knowledge Format Pydantic schemas, deterministic `KnowledgeBuilder`, and `OKFValidator`.
-- **Qdrant (`knowledge/qdrant/`)**: Exclusive vector database with deterministic UUID5 point IDs to prevent duplicate vectors on retries.
-- **Knowledge Graph (`knowledge/graph/`)**: NetworkX directed knowledge graph builder, JSON persistence, and React Flow exporter for Member 4.
-- **MongoDB (`knowledge/mongo/`)**: Application persistence for document metadata, research insights, and RAG query audit logs.
-- **Evidence Store (`knowledge/evidence/`)**: Preserves original source chunks (`document_id`, `chunk_id`, `page_number`, `file_name`, `section`, `text`).
-- **Grounded RAG (`rag/`)**: Gemini embeddings (`text-embedding-004` + deterministic `MockEmbedder`), semantic + graph retrieval, grounded context builder, and verified `CitationBuilder`.
-- **FastAPI (`api/`)**: REST endpoints for ingestion, grounded RAG queries, React Flow graphs, document metadata, insights, and evidence lookup.
+- **Step 1 — OKF (`knowledge/okf/`)**: Pydantic schemas (`Document`, `DocumentChunk`, `Concept`, `ResearchProblem`, `Objective`, `Methodology`, `Finding`, `Limitation`, `ResearchGap`, `KnowledgeRelationship`, `EvidenceReference`, `UnifiedKnowledgeBundle`), deterministic `KnowledgeBuilder`, and `OKFValidator`.
+- **Step 2 — Embeddings, Qdrant & MongoDB**:
+  - `rag/embeddings.py`: `GeminiEmbedder` (configurable via `GEMINI_API_KEY` / `GEMINI_EMBEDDING_MODEL` / `EMBEDDING_DIM`, with dimension validation and rate-limit retries) and deterministic `MockEmbedder`.
+  - `knowledge/qdrant/`: `get_qdrant_client`, `ensure_collections` (`okf_chunks`, `okf_knowledge`), and `QdrantVectorStore` with deterministic UUID5 point IDs, upsert, search, filter, payload update, and delete.
+  - `knowledge/mongo/`: `DocumentMetadataRecord`, `KnowledgeBundleRecord`, `ProcessingStatusRecord`, `GraphSnapshotRecord`, and reusable repositories.
 
 ## Setup
 
@@ -19,15 +17,16 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
+Configure `.env` with:
+- `GEMINI_API_KEY` (optional for tests — `MockEmbedder` runs offline)
+- `GEMINI_EMBEDDING_MODEL=text-embedding-004`
+- `EMBEDDING_DIM=768`
+- `QDRANT_URL=http://localhost:6333` (or `QDRANT_IN_MEMORY=true`)
+- `MONGODB_URI=mongodb://localhost:27017`
+- `MONGODB_DB_NAME=knowledge_rag`
+
 ## Run Tests
 
 ```bash
 pytest -v
 ```
-
-## Run API Server
-
-```bash
-uvicorn api.routes:app --reload --port 8000
-```
-
