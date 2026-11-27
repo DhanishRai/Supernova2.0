@@ -14,7 +14,7 @@ import logging
 import uuid
 from collections import deque
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field, RootModel, model_validator
 
@@ -117,6 +117,16 @@ class LearningPath(BaseModel):
     steps: list[LearningStep] = Field(default_factory=list)
     total_estimated_minutes: int = Field(default=0, ge=0)
     uncertainty_notes: list[str] = Field(default_factory=list)
+    modules: list[Any] = Field(default_factory=list)
+    recommendedOrder: list[Any] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _populate_modules_alias(self) -> "LearningPath":
+        if not self.modules and self.steps:
+            self.modules = [s.model_dump() if hasattr(s, "model_dump") else s for s in self.steps]
+        if not self.recommendedOrder and self.steps:
+            self.recommendedOrder = [s.step_number for s in self.steps]
+        return self
 
 
 class QuizOption(BaseModel):

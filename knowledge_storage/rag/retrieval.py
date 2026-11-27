@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from knowledge.evidence.evidence_store import EvidenceStore, StoredEvidenceRecord
 from knowledge.qdrant.mock_store import VectorStoreProtocol
@@ -17,7 +17,9 @@ logger = logging.getLogger(__name__)
 class RetrievedEvidenceChunk(BaseModel):
     """A retrieved original source chunk paired with similarity score."""
 
-    evidence: StoredEvidenceRecord
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    evidence: Any
     score: float
     matched_via: str = Field(default="chunk_vector")
     matched_entity_ids: list[str] = Field(default_factory=list)

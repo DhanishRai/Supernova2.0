@@ -83,7 +83,7 @@ class DatabaseManager:
                 "status": "up",
                 "error": None,
             }
-        except PyMongoError as exc:
+        except Exception as exc:
             logger.warning("MongoDB health check failed: %s", exc)
             return {
                 "connected": False,

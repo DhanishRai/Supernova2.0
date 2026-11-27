@@ -1,0 +1,1 @@
+from member2_ai.prompts.extraction_prompt import *

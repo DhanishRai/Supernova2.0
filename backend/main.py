@@ -5,14 +5,24 @@ from __future__ import annotations
 import logging
 import sys
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncIterator
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.api.agent_routes import router as agent_router
+from backend.api.decision_routes import router as decision_router
 from backend.api.document_routes import router as document_router
+from backend.api.knowledge_routes import router as knowledge_router
+from backend.api.learning_routes import router as learning_router
+from backend.api.research_routes import router as research_router
 from backend.config import Settings, get_settings
 from backend.database import db_manager
 from backend.models.schemas import DatabaseHealth, ErrorResponse, HealthResponse
@@ -50,6 +60,21 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             health["error"],
         )
 
+    # Initialize cross-team adapters onto app state
+    try:
+        from backend.services.integrated_provider import IntegratedDocumentProvider
+        _app.state.member2_document_provider = IntegratedDocumentProvider()
+        logger.info("IntegratedDocumentProvider registered on app state")
+    except Exception as exc:
+        logger.warning("IntegratedDocumentProvider initialization deferred: %s", exc)
+
+    try:
+        from knowledge_storage.api.routes import build_service_from_env
+        _app.state.knowledge_service = build_service_from_env()
+        logger.info("KnowledgeRAGService registered on app state")
+    except Exception as exc:
+        logger.warning("KnowledgeRAGService initialization deferred: %s", exc)
+
     yield
 
     db_manager.close()
@@ -75,7 +100,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     register_exception_handlers(application)
+
+    # Include all modular API routers
     application.include_router(document_router)
+    application.include_router(knowledge_router)
+    application.include_router(agent_router)
+    application.include_router(research_router)
+    application.include_router(learning_router)
+    application.include_router(decision_router)
 
     @application.get(
         "/api/health",
@@ -93,6 +125,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             environment=app_settings.app_env,
             database=DatabaseHealth(**db_status),
         )
+
+    @application.get(
+        "/health",
+        response_model=HealthResponse,
+        tags=["health"],
+        summary="Check application and database health (root alias)",
+    )
+    def health_check_root() -> HealthResponse:
+        return health_check()
 
     return application
 

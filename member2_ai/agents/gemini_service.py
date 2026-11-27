@@ -9,7 +9,7 @@ import random
 import time
 from typing import Any, Callable, Optional, TypeVar
 
-import httpx2
+import httpx
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors as genai_errors
@@ -89,7 +89,7 @@ def _parse_env_int(name: str, default: int, *, minimum: int) -> int:
 
 
 def _is_timeout_error(exc: Exception) -> bool:
-    if isinstance(exc, (TimeoutError, httpx2.TimeoutException)):
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         return True
     status_code = _http_status_code(exc)
     if status_code in _TIMEOUT_HTTP_CODES:
@@ -119,7 +119,7 @@ def _http_status_code(exc: Exception) -> Optional[int]:
 def _is_retryable_error(exc: Exception) -> bool:
     if _is_timeout_error(exc) or _is_rate_limit_error(exc):
         return True
-    if isinstance(exc, (httpx2.TransportError, ConnectionError)):
+    if isinstance(exc, (httpx.TransportError, ConnectionError)):
         return True
     if _http_status_code(exc) in _RETRYABLE_HTTP_CODES:
         return True

@@ -170,7 +170,63 @@ def research_insights(
         workflow_status=result.processing_status,
         errors=_safe_workflow_errors(result),
         uncertainties=list(dict.fromkeys(uncertainties)),
+        keyInsights=[t.topic if hasattr(t, 'topic') else str(t) for t in (synthesis.common_topics if synthesis else [])],
+        contradictions=synthesis.contradictory_findings if synthesis else [],
+        trends=[t.trend if hasattr(t, 'trend') else str(t) for t in (synthesis.research_trends if synthesis else [])],
     )
+
+
+@router.get("/api/research/insights", response_model=ResearchInsightsResponse)
+def research_insights_query(
+    document_set_id: str = "default-set",
+    provider: DocumentProvider = Depends(get_document_provider),
+    runtime: AgentRuntime = Depends(get_agent_runtime),
+) -> ResearchInsightsResponse:
+    return research_insights(document_set_id=document_set_id, provider=provider, runtime=runtime)
+
+
+@router.get("/api/learning/path", response_model=LearningPath)
+def get_learning_path_query(
+    document_set_id: str = "default-set",
+    learning_goal: str = "Comprehensive understanding",
+    user_level: str = "intermediate",
+    provider: DocumentProvider = Depends(get_document_provider),
+    runtime: AgentRuntime = Depends(get_agent_runtime),
+):
+    from member2_ai.agents.learning_agent import UserLevel
+    try:
+        lvl = UserLevel[user_level.upper()]
+    except Exception:
+        lvl = UserLevel.INTERMEDIATE
+    payload = LearningPathRequest(
+        document_set_id=document_set_id,
+        learning_goal=learning_goal,
+        user_level=lvl,
+    )
+    return learning_path(payload=payload, provider=provider, runtime=runtime)
+
+
+@router.get("/api/learning/quiz", response_model=Quiz)
+def get_learning_quiz_query(
+    document_set_id: str = "default-set",
+    topic: str = "Core Concepts",
+    difficulty: str = "intermediate",
+    question_count: int = 5,
+    provider: DocumentProvider = Depends(get_document_provider),
+    runtime: AgentRuntime = Depends(get_agent_runtime),
+):
+    from member2_ai.agents.learning_agent import QuizDifficulty
+    try:
+        diff = QuizDifficulty[difficulty.upper()]
+    except Exception:
+        diff = QuizDifficulty.INTERMEDIATE
+    payload = QuizRequest(
+        document_set_id=document_set_id,
+        topic=topic,
+        difficulty=diff,
+        question_count=question_count,
+    )
+    return learning_quiz(payload=payload, provider=provider, runtime=runtime)
 
 
 @router.post("/api/learning/path", response_model=LearningPath)

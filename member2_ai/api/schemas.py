@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field, field_validator
 
 from member2_ai.agents.decision_agent import DecisionReport
@@ -114,6 +116,9 @@ class ResearchInsightsResponse(BaseModel):
     workflow_status: ProcessingStatus
     errors: list[WorkflowError] = Field(default_factory=list)
     uncertainties: list[str] = Field(default_factory=list)
+    keyInsights: list[Any] = Field(default_factory=list)
+    contradictions: list[Any] = Field(default_factory=list)
+    trends: list[Any] = Field(default_factory=list)
 
 
 class ErrorResponse(BaseModel):

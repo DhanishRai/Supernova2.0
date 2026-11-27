@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-import httpx2
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -338,7 +338,7 @@ class TestGeminiServiceRetryAndErrorHandling:
 
     def test_timeout_retries_and_raises_timeout_error_when_exhausted(self) -> None:
         mock_client = _make_mock_client(
-            [httpx2.ReadTimeout("timed out"), TimeoutError("socket timeout")]
+            [httpx.ReadTimeout("timed out"), TimeoutError("socket timeout")]
         )
         sleeps: list[float] = []
 

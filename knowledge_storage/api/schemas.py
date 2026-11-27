@@ -46,13 +46,22 @@ class StoreKnowledgeResponse(BaseModel):
 class KnowledgeQueryRequest(BaseModel):
     """Grounded RAG query request."""
 
-    question: str = Field(..., min_length=1)
+    question: Optional[str] = Field(default=None)
+    query: Optional[str] = Field(default=None)
     document_set_id: Optional[str] = None
     document_id: Optional[str] = None
     top_k: int = Field(default=6, ge=1, le=25)
     graph_hops: int = Field(default=1, ge=0, le=3)
     include_graph: bool = True
     score_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.question and self.query:
+            self.question = self.query
+        elif not self.query and self.question:
+            self.query = self.question
+        if not self.question:
+            raise ValueError("Either 'question' or 'query' must be provided.")
 
 
 class KnowledgeQueryResponse(BaseModel):
@@ -65,6 +74,7 @@ class KnowledgeQueryResponse(BaseModel):
     insufficient_evidence: bool
     model_used: str
     citations: list[VerifiedCitation] = Field(default_factory=list)
+    sources: list[Any] = Field(default_factory=list)
     rejected_citation_markers: list[str] = Field(default_factory=list)
     retrieved_chunks: list[RetrievedEvidenceChunk] = Field(default_factory=list)
     structured_knowledge: list[RetrievedStructuredKnowledge] = Field(default_factory=list)

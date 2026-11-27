@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from knowledge.evidence.evidence_store import StoredEvidenceRecord
 from rag.graph_retrieval import GraphContext
@@ -14,8 +14,10 @@ from rag.retrieval import RetrievalResult, RetrievedEvidenceChunk
 class EvidenceSlot(BaseModel):
     """A citation-indexed evidence passage exposed to the answering component."""
 
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
     marker: str
-    evidence: StoredEvidenceRecord
+    evidence: Any
     score: float
     matched_via: str
 

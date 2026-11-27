@@ -9,18 +9,32 @@ from typing import Any, Optional
 from fastapi import APIRouter, FastAPI, HTTPException, Request, status
 from pymongo.database import Database
 
-from api.schemas import (
-    DocumentDetailsResponse,
-    GraphUpdateRequest,
-    GraphUpdateResponse,
-    KnowledgeQueryRequest,
-    KnowledgeQueryResponse,
-    KnowledgeRetrieveRequest,
-    KnowledgeRetrieveResponse,
-    ReactFlowGraphResponse,
-    StoreKnowledgeRequest,
-    StoreKnowledgeResponse,
-)
+try:
+    from .schemas import (
+        DocumentDetailsResponse,
+        GraphUpdateRequest,
+        GraphUpdateResponse,
+        KnowledgeQueryRequest,
+        KnowledgeQueryResponse,
+        KnowledgeRetrieveRequest,
+        KnowledgeRetrieveResponse,
+        ReactFlowGraphResponse,
+        StoreKnowledgeRequest,
+        StoreKnowledgeResponse,
+    )
+except ImportError:
+    from api.schemas import (
+        DocumentDetailsResponse,
+        GraphUpdateRequest,
+        GraphUpdateResponse,
+        KnowledgeQueryRequest,
+        KnowledgeQueryResponse,
+        KnowledgeRetrieveRequest,
+        KnowledgeRetrieveResponse,
+        ReactFlowGraphResponse,
+        StoreKnowledgeRequest,
+        StoreKnowledgeResponse,
+    )
 from knowledge.evidence.evidence_store import EvidenceStore
 from knowledge.graph.graph_builder import KnowledgeGraphBuilder
 from knowledge.graph.graph_exporter import GraphExporter
@@ -259,6 +273,7 @@ class KnowledgeRAGService:
             insufficient_evidence=insufficient,
             model_used=model_used,
             citations=citation_res.citations,
+            sources=citation_res.citations,
             rejected_citation_markers=citation_res.rejected_markers,
             retrieved_chunks=retrieval_res.chunks,
             structured_knowledge=retrieval_res.structured_knowledge,
@@ -475,6 +490,15 @@ async def query_knowledge(
 ) -> KnowledgeQueryResponse:
     """Answer a user question with grounded evidence and verified citations."""
     return _get_service(request).query(payload)
+
+
+@router.get("/graph", response_model=ReactFlowGraphResponse)
+async def get_knowledge_graph_query(
+    request: Request,
+    document_set_id: str = "default-set",
+) -> ReactFlowGraphResponse:
+    """Return React Flow-compatible knowledge graph using document_set_id query param."""
+    return _get_service(request).get_graph(document_set_id)
 
 
 @router.get("/graph/{document_set_id}", response_model=ReactFlowGraphResponse)

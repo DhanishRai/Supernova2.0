@@ -1,0 +1,37 @@
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+.DS_Store
+
+# Environment Variables
+.env
+backend/.env
+frontend/.env
+*.local
+
+# Storage runtime data (keep .gitkeep)
+storage/uploads/*
+storage/processed/*
+data/uploads/*
+data/processed/*
+data/evidence/*
+data/graphs/*
+!storage/uploads/.gitkeep
+!storage/processed/.gitkeep
+!data/uploads/.gitkeep
+!data/processed/.gitkeep
+!data/evidence/.gitkeep
+!data/graphs/.gitkeep
