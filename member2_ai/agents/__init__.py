@@ -1,6 +1,7 @@
 """Agent services and Pydantic schemas for Member 2 AI."""
 
 from .extraction_agent import ExtractionAgent
+from .gap_analysis_agent import GapAnalysisAgent
 from .gemini_service import (
     DEFAULT_GEMINI_MODEL,
     GeminiAPIError,
@@ -21,22 +22,28 @@ from .schemas import (
     ContradictoryFinding,
     DocumentChunk,
     DocumentContribution,
+    EvidenceItem,
     EvidenceReference,
+    EvidenceType,
     ExtractedKnowledge,
     Finding,
+    GapAnalysis,
     GraphEdge,
     GraphNode,
     KnowledgeGraph,
     Limitation,
+    MethodologicalWeakness,
     Methodology,
     MethodologyComparison,
     NodeType,
+    PotentialResearchGap,
     RecurringLimitation,
     RelationshipType,
     ResearchSynthesis,
     ResearchTrend,
     SourceReference,
     SynthesisCoverage,
+    UnderexploredArea,
 )
 from .synthesis_agent import SynthesisAgent
 
@@ -49,10 +56,14 @@ __all__ = [
     "DEFAULT_GEMINI_MODEL",
     "DocumentChunk",
     "DocumentContribution",
+    "EvidenceItem",
     "EvidenceReference",
+    "EvidenceType",
     "ExtractedKnowledge",
     "ExtractionAgent",
     "Finding",
+    "GapAnalysis",
+    "GapAnalysisAgent",
     "GeminiAPIError",
     "GeminiConfigurationError",
     "GeminiMalformedResponseError",
@@ -66,9 +77,11 @@ __all__ = [
     "KnowledgeGraph",
     "KnowledgeGraphAgent",
     "Limitation",
+    "MethodologicalWeakness",
     "Methodology",
     "MethodologyComparison",
     "NodeType",
+    "PotentialResearchGap",
     "RecurringLimitation",
     "RelationshipType",
     "ResearchSynthesis",
@@ -76,4 +89,5 @@ __all__ = [
     "SourceReference",
     "SynthesisAgent",
     "SynthesisCoverage",
+    "UnderexploredArea",
 ]

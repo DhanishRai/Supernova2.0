@@ -691,3 +691,177 @@ class KnowledgeGraph(BaseModel):
     def to_json_dict(self) -> dict[str, Any]:
         """Serialize the knowledge graph into a JSON-compatible dictionary for Member 3."""
         return self.model_dump(mode="json")
+
+
+class EvidenceType(str, Enum):
+    """Classification of grounded evidence items in gap analysis."""
+
+    SUPPORTING = "SUPPORTING"
+    CONTRADICTORY = "CONTRADICTORY"
+    MISSING_EVIDENCE = "MISSING_EVIDENCE"
+
+
+class EvidenceItem(BaseModel):
+    """Traceable evidence record linked to a reviewed research document."""
+
+    evidence_id: str = Field(..., min_length=1, description="Unique identifier for this evidence item.")
+    statement: str = Field(..., min_length=1, description="Claim or finding statement.")
+    evidence: str = Field(default="", description="Supporting or conflicting evidence passage.")
+    source_document_id: str = Field(..., min_length=1, description="Source document identifier.")
+    source_chunk_id: Optional[str] = Field(
+        default=None,
+        description="Source chunk identifier if available; None when citation metadata is missing.",
+    )
+    page: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Page number if available; None when citation metadata is missing.",
+    )
+    evidence_type: EvidenceType = Field(..., description="Whether evidence is supporting, contradictory, or missing.")
+
+    @field_validator("evidence_id", "statement", "source_document_id")
+    @classmethod
+    def _check_required_fields(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("evidence")
+    @classmethod
+    def _strip_evidence(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("source_chunk_id")
+    @classmethod
+    def _normalize_chunk_id(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class MethodologicalWeakness(BaseModel):
+    """A documented methodological weakness grounded in one or more reviewed papers."""
+
+    description: str = Field(..., min_length=1, description="Description of the methodological weakness.")
+    affected_methodologies: list[str] = Field(
+        default_factory=list,
+        description="Names of methodologies exhibiting this weakness.",
+    )
+    supporting_document_ids: list[str] = Field(
+        default_factory=list,
+        description="Reviewed document IDs supporting this observation.",
+    )
+    supporting_evidence_ids: list[str] = Field(
+        default_factory=list,
+        description="Grounded EvidenceItem IDs supporting this weakness.",
+    )
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list,
+        description="Source references backing this weakness.",
+    )
+
+    @field_validator("description")
+    @classmethod
+    def _check_description(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("affected_methodologies", "supporting_document_ids", "supporting_evidence_ids")
+    @classmethod
+    def _clean_lists(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in values if item and item.strip()))
+
+
+class UnderexploredArea(BaseModel):
+    """An underexplored research area qualified by the scope of reviewed papers."""
+
+    area: str = Field(..., min_length=1, description="Short title of the underexplored area.")
+    description: str = Field(..., min_length=1, description="What appears underexplored within the reviewed papers.")
+    supporting_document_ids: list[str] = Field(
+        default_factory=list,
+        description="Reviewed document IDs pointing to this underexplored area.",
+    )
+    qualification: str = Field(
+        ...,
+        min_length=1,
+        description="Explicit epistemic qualification noting the observation is scoped to the supplied papers.",
+    )
+
+    @field_validator("area", "description", "qualification")
+    @classmethod
+    def _check_required_text(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("supporting_document_ids")
+    @classmethod
+    def _clean_doc_ids(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in values if item and item.strip()))
+
+
+class PotentialResearchGap(BaseModel):
+    """A qualified, evidence-backed potential research gap (never an absolute claim)."""
+
+    gap_id: str = Field(..., min_length=1, description="Unique identifier for the potential gap.")
+    title: str = Field(..., min_length=1, description="Concise title of the potential research gap.")
+    description: str = Field(
+        ...,
+        min_length=1,
+        description="What appears underexplored and why further research may be useful.",
+    )
+    rationale: str = Field(
+        ...,
+        min_length=1,
+        description="Which limitations, contradictions, or missing evidence led to this observation.",
+    )
+    supporting_document_ids: list[str] = Field(
+        default_factory=list,
+        description="Reviewed document IDs supporting this potential gap.",
+    )
+    supporting_evidence_ids: list[str] = Field(
+        default_factory=list,
+        description="Grounded EvidenceItem IDs backing this potential gap.",
+    )
+    related_limitations: list[str] = Field(
+        default_factory=list,
+        description="Limitations or contradictions motivating this potential gap.",
+    )
+    confidence: float = Field(
+        ...,
+        ge=0.0,
+        le=1.0,
+        description="Calibrated confidence score in [0.0, 1.0].",
+    )
+    uncertainty: str = Field(
+        ...,
+        min_length=1,
+        description="Explicit description of uncertainties, weak citations, or corpus limits.",
+    )
+    qualification: str = Field(
+        ...,
+        min_length=1,
+        description="Explicit qualification stating this observation is bounded to the reviewed papers.",
+    )
+
+    @field_validator("gap_id", "title", "description", "rationale", "uncertainty", "qualification")
+    @classmethod
+    def _check_required_text(cls, value: str, info) -> str:
+        return _validate_non_blank(value, info.field_name)
+
+    @field_validator("supporting_document_ids", "supporting_evidence_ids", "related_limitations")
+    @classmethod
+    def _clean_lists(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in values if item and item.strip()))
+
+
+class GapAnalysis(BaseModel):
+    """Structured evidence and qualified research gap analysis across reviewed documents."""
+
+    document_ids: list[str] = Field(
+        default_factory=list,
+        description="Identifiers of all reviewed documents included in the analysis.",
+    )
+    supporting_evidence: list[EvidenceItem] = Field(default_factory=list)
+    contradictory_evidence: list[EvidenceItem] = Field(default_factory=list)
+    recurring_limitations: list[RecurringLimitation] = Field(default_factory=list)
+    methodological_weaknesses: list[MethodologicalWeakness] = Field(default_factory=list)
+    underexplored_areas: list[UnderexploredArea] = Field(default_factory=list)
+    potential_research_gaps: list[PotentialResearchGap] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
